@@ -325,6 +325,9 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
 
         backgroundColor = colorProvider.getBackgroundColor();
+        // VelvetGram start
+        backgroundColor = org.telegram.messenger.velvet.VelvetRadiusHelper.adjustGlassBackgroundAlpha(backgroundColor);
+        // VelvetGram end
         shadowColor = colorProvider.getShadowColor();
         strokeColorTop = colorProvider.getStrokeColorTop();
         strokeColorBottom = colorProvider.getStrokeColorBottom();
@@ -1280,12 +1283,16 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
                 } else {
                     liquidGlassEffect.clearArrow();
                 }
+                // VelvetGram start
+                final float velvetLiquidIntensity = boundProps.liquidIntensity
+                        * org.telegram.messenger.velvet.VelvetRadiusHelper.getLiquidGlassIntensityMultiplier();
+                // VelvetGram end
                 liquidGlassEffect.update(
                     body.width(), body.height(),
                     body.left - b.left, body.top - b.top,
                     boundProps.shaderRadii[0], boundProps.shaderRadii[2], boundProps.shaderRadii[4], boundProps.shaderRadii[6],
                     thickness,
-                    boundProps.liquidIntensity,
+                    velvetLiquidIntensity,
                     boundProps.liquidIndex,
                     backgroundColor,
                     originX - sL, originY - sT,

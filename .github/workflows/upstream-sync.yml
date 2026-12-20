@@ -12,6 +12,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
 
     steps:
       - name: Checkout VelvetGram
@@ -80,3 +81,17 @@ jobs:
               --head "$BRANCH" \
               --base master
           fi
+
+      - name: Open Issue if upstream sync had merge conflicts
+        if: steps.fetch.outputs.has_updates == 'true' && steps.merge.outputs.clean_merge == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="Upstream sync conflict: Telegram-Android ${{ steps.fetch.outputs.upstream_short }}"
+          EXISTING=$(gh issue list --state open --search "$TITLE" --json number -q '.[0].number')
+          if [ -z "$EXISTING" ]; then
+            gh issue create \
+              --title "$TITLE" \
+              --body "Automated delta sync from \`TelegramMessenger/Telegram-Android@master\` (\`${{ steps.fetch.outputs.base_sha }}\` -> \`${{ steps.fetch.outputs.upstream_sha }}\`) encountered merge conflicts and requires manual resolution."
+          fi
+          exit 1

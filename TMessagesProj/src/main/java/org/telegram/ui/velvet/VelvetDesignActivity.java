@@ -3,7 +3,9 @@ package org.telegram.ui.velvet;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
@@ -27,6 +29,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.velvet.VelvetAnimationEngine;
 import org.telegram.messenger.velvet.VelvetColorMath;
 import org.telegram.messenger.velvet.VelvetConfig;
@@ -42,8 +45,10 @@ import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.LauncherIconController;
+import org.telegram.ui.PremiumPreviewFragment;
 
 /**
  * Native VelvetGram Design control center.
@@ -70,6 +75,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
     private int rowCount;
     private int previewRow;
     private int presetsRow;
+    private int heroShadowRow;
     private int colorsHeaderRow;
     private int accentSwatchesRow;
     private int customHexRow;
@@ -127,9 +133,16 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             }
             if (actionBar != null) {
                 actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+                actionBar.setTitleColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
+                actionBar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon), false);
             }
             if (previewView != null) {
                 previewView.invalidate();
+            }
+            if (listView != null) {
+                listView.getRecycledViewPool().clear();
+                listView.invalidateItemDecorations();
+                listView.invalidate();
             }
             if (listAdapter != null) {
                 listAdapter.notifyDataSetChanged();
@@ -141,6 +154,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         rowCount = 0;
         previewRow = rowCount++;
         presetsRow = rowCount++;
+        heroShadowRow = rowCount++;
 
         colorsHeaderRow = rowCount++;
         accentSwatchesRow = rowCount++;
@@ -198,9 +212,11 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         listView = new RecyclerListView(context);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
+        listView.setSections(true);
         listAdapter = new ListAdapter(context);
         listView.setAdapter(listAdapter);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        listView.post(() -> VelvetAnimationEngine.animateListEntrance(listView));
 
         listView.setOnItemClickListener((view, position) -> {
             if (getParentActivity() == null) {
@@ -219,19 +235,26 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 if (VelvetConfig.materialYouEnabled) {
                     VelvetConfig.customAccentEnabled = true;
                 }
+                VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
                 persistAndApply(context, true);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(VelvetConfig.materialYouEnabled);
                 }
             } else if (position == pureAmoledRow) {
                 VelvetConfig.pureAmoledEnabled = !VelvetConfig.pureAmoledEnabled;
+                VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
                 persistAndApply(context, true);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(VelvetConfig.pureAmoledEnabled);
                 }
             } else if (position == frostedBlurRow) {
                 VelvetConfig.frostedBlurEnabled = !VelvetConfig.frostedBlurEnabled;
-                persistAndApply(context, false);
+                VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
+                VelvetConfig.saveConfig();
+                VelvetThemeEngine.applyGeometryAndBlur(context);
+                if (previewView != null) {
+                    previewView.invalidate();
+                }
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(VelvetConfig.frostedBlurEnabled);
                 }
@@ -315,8 +338,8 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
 
         builder.setPositiveButton(LocaleController.getString(R.string.Save), (dialog, which) -> {
             String raw = editText.getText() != null ? editText.getText().toString() : "";
-            int parsed = VelvetColorMath.parseHexColor(raw, -1);
-            if (parsed == -1) {
+            Integer parsed = VelvetColorMath.parseHexColorOrNull(raw);
+            if (parsed == null) {
                 BulletinFactory.of(this).createErrorBulletin(
                         LocaleController.getString(R.string.VelvetInvalidHexColor)
                 ).show();
@@ -429,7 +452,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 return VIEW_TYPE_SETTINGS;
             } else if (position == appIconsStripRow) {
                 return VIEW_TYPE_ICONS;
-            } else if (position == colorsShadowRow || position == radiiShadowRow
+            } else if (position == heroShadowRow || position == colorsShadowRow || position == radiiShadowRow
                     || position == animShadowRow || position == perksShadowRow) {
                 return VIEW_TYPE_SHADOW;
             } else if (position == footerInfoRow) {
@@ -445,7 +468,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             switch (viewType) {
                 case VIEW_TYPE_PREVIEW:
                     previewView = new VelvetPreviewView(mContext);
-                    previewView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    previewView.setBackgroundColor(Color.TRANSPARENT);
                     view = previewView;
                     break;
                 case VIEW_TYPE_PRESETS:
@@ -453,7 +476,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                     break;
                 case VIEW_TYPE_HEADER:
                     view = new HeaderCell(mContext);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    view.setBackgroundColor(Color.TRANSPARENT);
                     break;
                 case VIEW_TYPE_SWATCHES:
                     view = new AccentSwatchesView(mContext);
@@ -463,7 +486,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                     break;
                 case VIEW_TYPE_SETTINGS:
                     view = new TextSettingsCell(mContext);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    view.setBackgroundColor(Color.TRANSPARENT);
                     break;
                 case VIEW_TYPE_ICONS:
                     view = new AppIconsStripView(mContext);
@@ -477,7 +500,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 case VIEW_TYPE_CHECK:
                 default:
                     view = new TextCheckCell(mContext);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    view.setBackgroundColor(Color.TRANSPARENT);
                     break;
             }
             view.setLayoutParams(new RecyclerView.LayoutParams(
@@ -491,13 +514,14 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             int viewType = holder.getItemViewType();
             if (viewType == VIEW_TYPE_PREVIEW) {
-                holder.itemView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                holder.itemView.setBackgroundColor(Color.TRANSPARENT);
                 holder.itemView.invalidate();
             } else if (viewType == VIEW_TYPE_PRESETS) {
                 ((PresetsStripView) holder.itemView).refresh();
             } else if (viewType == VIEW_TYPE_HEADER) {
                 HeaderCell cell = (HeaderCell) holder.itemView;
-                cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                cell.setBackgroundColor(Color.TRANSPARENT);
+                cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
                 if (position == colorsHeaderRow) {
                     cell.setText(LocaleController.getString(R.string.VelvetSectionColors));
                 } else if (position == radiiHeaderRow) {
@@ -511,6 +535,13 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 ((AccentSwatchesView) holder.itemView).refresh();
             } else if (viewType == VIEW_TYPE_SLIDER) {
                 VelvetSliderCell slider = (VelvetSliderCell) holder.itemView;
+                Runnable commitGeometry = () -> {
+                    VelvetConfig.saveConfig();
+                    VelvetThemeEngine.applyGeometryAndBlur(mContext);
+                    if (listView != null) {
+                        listView.invalidate();
+                    }
+                };
                 if (position == blurIntensityRow) {
                     slider.bind(
                             LocaleController.getString(R.string.VelvetBlurIntensity),
@@ -521,11 +552,11 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             false,
                             val -> {
                                 VelvetConfig.setBlurIntensity(val);
-                                VelvetConfig.saveConfig();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
-                            }
+                            },
+                            commitGeometry
                     );
                 } else if (position == avatarRadiusRow) {
                     slider.bind(
@@ -537,11 +568,11 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             true,
                             val -> {
                                 VelvetConfig.setAvatarRadiusDp(val);
-                                VelvetConfig.saveConfig();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
-                            }
+                            },
+                            commitGeometry
                     );
                 } else if (position == bubbleRadiusRow) {
                     slider.bind(
@@ -553,11 +584,11 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             true,
                             val -> {
                                 VelvetConfig.setBubbleRadiusDp(val);
-                                VelvetConfig.saveConfig();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
-                            }
+                            },
+                            commitGeometry
                     );
                 } else if (position == inputRadiusRow) {
                     slider.bind(
@@ -569,11 +600,11 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             true,
                             val -> {
                                 VelvetConfig.setInputBarRadiusDp(val);
-                                VelvetConfig.saveConfig();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
-                            }
+                            },
+                            commitGeometry
                     );
                 } else if (position == cardRadiusRow) {
                     slider.bind(
@@ -585,11 +616,14 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             true,
                             val -> {
                                 VelvetConfig.setCardRadiusDp(val);
-                                VelvetConfig.saveConfig();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
-                            }
+                                if (listView != null) {
+                                    listView.invalidate();
+                                }
+                            },
+                            commitGeometry
                     );
                 } else if (position == fabRadiusRow) {
                     slider.bind(
@@ -601,23 +635,27 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             false,
                             val -> {
                                 VelvetConfig.setFabRadiusDp(val);
-                                VelvetConfig.saveConfig();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
-                            }
+                            },
+                            commitGeometry
                     );
                 }
             } else if (viewType == VIEW_TYPE_SETTINGS) {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                cell.setBackgroundColor(Color.TRANSPARENT);
                 if (position == customHexRow) {
+                    cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                    cell.getValueTextView().setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
                     cell.setTextAndValue(
                             LocaleController.getString(R.string.VelvetCustomHexColor),
                             VelvetColorMath.toHexString(VelvetConfig.customAccentColor),
                             true
                     );
                 } else if (position == animStyleRow) {
+                    cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                    cell.getValueTextView().setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
                     cell.setTextAndValue(
                             LocaleController.getString(R.string.VelvetAnimStyle),
                             getAnimationStyleName(VelvetConfig.animationStyle),
@@ -631,7 +669,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 ((AppIconsStripView) holder.itemView).refresh();
             } else if (viewType == VIEW_TYPE_CHECK) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
-                cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                cell.setBackgroundColor(Color.TRANSPARENT);
                 if (position == materialYouRow) {
                     cell.setTextAndValueAndCheck(
                             LocaleController.getString(R.string.VelvetMaterialYou),
@@ -723,7 +761,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         }
 
         void refresh() {
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            setBackgroundColor(Color.TRANSPARENT);
             row.removeAllViews();
             int[] presets = new int[] {
                     VelvetConfig.PRESET_VELVET_NOIR,
@@ -799,7 +837,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         }
 
         void refresh() {
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            setBackgroundColor(Color.TRANSPARENT);
             row.removeAllViews();
             for (int swatchColor : VelvetConfig.ACCENT_SWATCHES) {
                 boolean selected = VelvetConfig.customAccentEnabled
@@ -891,8 +929,8 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             addView(dividerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1));
         }
 
-        void bind(String title, int min, int max, int current, String suffix, boolean showDivider, IntConsumer onChange) {
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        void bind(String title, int min, int max, int current, String suffix, boolean showDivider, IntConsumer onChange, Runnable onCommit) {
+            setBackgroundColor(Color.TRANSPARENT);
             titleView.setText(title);
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
 
@@ -903,6 +941,10 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             badgeBg.setCornerRadius(dp(10));
             badgeBg.setColor(VelvetColorMath.withAlpha(accent, 0x22));
             valueBadge.setBackground(badgeBg);
+
+            ColorStateList accentTint = ColorStateList.valueOf(accent);
+            seekBar.setProgressTintList(accentTint);
+            seekBar.setThumbTintList(accentTint);
 
             dividerView.setBackgroundColor(Theme.getColor(Theme.key_divider));
             dividerView.setVisibility(showDivider ? VISIBLE : GONE);
@@ -926,6 +968,9 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
 
                 @Override
                 public void onStopTrackingTouch(SeekBar bar) {
+                    if (onCommit != null) {
+                        onCommit.run();
+                    }
                 }
             });
         }
@@ -948,16 +993,18 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         }
 
         void refresh() {
-            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            setBackgroundColor(Color.TRANSPARENT);
             row.removeAllViews();
             int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
 
             for (LauncherIconController.LauncherIcon icon : LauncherIconController.LauncherIcon.values()) {
                 boolean active = LauncherIconController.isEnabled(icon);
+                boolean locked = icon.premium && !UserConfig.hasPremiumOnAccounts() && !VelvetConfig.unlockAllAppIcons;
                 LinearLayout item = new LinearLayout(getContext());
                 item.setOrientation(LinearLayout.VERTICAL);
                 item.setGravity(Gravity.CENTER_HORIZONTAL);
                 item.setPadding(dp(8), dp(8), dp(8), dp(8));
+                item.setAlpha(locked ? 0.55f : 1.0f);
 
                 GradientDrawable cardBg = new GradientDrawable();
                 cardBg.setCornerRadius(dp(16));
@@ -975,6 +1022,11 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 fg.setImageResource(icon.foreground);
                 fg.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iconFrame.addView(fg, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
+                if (locked) {
+                    ImageView lockIcon = new ImageView(getContext());
+                    lockIcon.setImageResource(R.drawable.msg_mini_premiumlock);
+                    iconFrame.addView(lockIcon, LayoutHelper.createFrame(16, 16, Gravity.END | Gravity.BOTTOM, 0, 0, 2, 2));
+                }
                 item.addView(iconFrame, LayoutHelper.createLinear(48, 48));
 
                 TextView label = new TextView(getContext());
@@ -989,6 +1041,14 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 item.addView(label, labelLp);
 
                 item.setOnClickListener(v -> {
+                    if (locked) {
+                        showDialog(new PremiumFeatureBottomSheet(
+                                VelvetDesignActivity.this,
+                                PremiumPreviewFragment.PREMIUM_FEATURE_APPLICATION_ICONS,
+                                true
+                        ));
+                        return;
+                    }
                     LauncherIconController.setIcon(icon);
                     VelvetAnimationEngine.animateSendBounce(v, null);
                     refresh();

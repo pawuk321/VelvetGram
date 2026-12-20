@@ -16,6 +16,7 @@ public final class VelvetConfig {
     private static final String PREFS_NAME = "velvet_config";
 
     // Design presets
+    public static final int PRESET_CUSTOM = -1;
     public static final int PRESET_VELVET_NOIR = 0;
     public static final int PRESET_AMETHYST_GLASS = 1;
     public static final int PRESET_PURE_OLED_NEON = 2;
@@ -81,6 +82,13 @@ public final class VelvetConfig {
     public static volatile boolean unlockAllAppIcons = true;
     public static volatile boolean hidePremiumUpsells = false;
 
+    /**
+     * Monotonic revision bumped whenever geometry, blur, or theme settings mutate.
+     * Allows hot-path views ({@code DialogCell}, {@code ChatMessageCell}, {@code RecyclerListView},
+     * {@code GlassEngine}) to sync live changes with a single volatile int comparison.
+     */
+    public static volatile int configRevision = 1;
+
     private static volatile boolean loaded = false;
 
     private VelvetConfig() {
@@ -110,7 +118,7 @@ public final class VelvetConfig {
             return;
         }
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        designPreset = clamp(prefs.getInt("designPreset", PRESET_VELVET_NOIR), PRESET_VELVET_NOIR, PRESET_STOCK);
+        designPreset = clamp(prefs.getInt("designPreset", PRESET_VELVET_NOIR), PRESET_CUSTOM, PRESET_STOCK);
         customAccentEnabled = prefs.getBoolean("customAccentEnabled", true);
         customAccentColor = VelvetColorMath.opaque(prefs.getInt("customAccentColor", 0xFF8B5CF6));
         materialYouEnabled = prefs.getBoolean("materialYouEnabled", false);
@@ -134,7 +142,12 @@ public final class VelvetConfig {
         hidePremiumUpsells = prefs.getBoolean("hidePremiumUpsells", false);
 
         SharedConfig.bubbleRadius = bubbleRadiusDp;
+        configRevision++;
         loaded = true;
+    }
+
+    public static void bumpRevision() {
+        configRevision++;
     }
 
     public static void saveConfig() {
@@ -280,37 +293,73 @@ public final class VelvetConfig {
                 animationStyle = ANIM_OFF;
                 break;
         }
+        SharedConfig.bubbleRadius = bubbleRadiusDp;
+        configRevision++;
     }
 
     public static void setAvatarRadiusDp(int dp) {
-        avatarRadiusDp = clamp(dp, MIN_AVATAR_RADIUS_DP, MAX_AVATAR_RADIUS_DP);
+        int clamped = clamp(dp, MIN_AVATAR_RADIUS_DP, MAX_AVATAR_RADIUS_DP);
+        if (avatarRadiusDp != clamped) {
+            avatarRadiusDp = clamped;
+            designPreset = PRESET_CUSTOM;
+            configRevision++;
+        }
     }
 
     public static void setBubbleRadiusDp(int dp) {
-        bubbleRadiusDp = clamp(dp, MIN_BUBBLE_RADIUS_DP, MAX_BUBBLE_RADIUS_DP);
-        SharedConfig.bubbleRadius = bubbleRadiusDp;
+        int clamped = clamp(dp, MIN_BUBBLE_RADIUS_DP, MAX_BUBBLE_RADIUS_DP);
+        if (bubbleRadiusDp != clamped) {
+            bubbleRadiusDp = clamped;
+            SharedConfig.bubbleRadius = clamped;
+            designPreset = PRESET_CUSTOM;
+            configRevision++;
+        } else {
+            SharedConfig.bubbleRadius = clamped;
+        }
     }
 
     public static void setCardRadiusDp(int dp) {
-        cardRadiusDp = clamp(dp, MIN_CARD_RADIUS_DP, MAX_CARD_RADIUS_DP);
+        int clamped = clamp(dp, MIN_CARD_RADIUS_DP, MAX_CARD_RADIUS_DP);
+        if (cardRadiusDp != clamped) {
+            cardRadiusDp = clamped;
+            designPreset = PRESET_CUSTOM;
+            configRevision++;
+        }
     }
 
     public static void setInputBarRadiusDp(int dp) {
-        inputBarRadiusDp = clamp(dp, MIN_INPUT_RADIUS_DP, MAX_INPUT_RADIUS_DP);
+        int clamped = clamp(dp, MIN_INPUT_RADIUS_DP, MAX_INPUT_RADIUS_DP);
+        if (inputBarRadiusDp != clamped) {
+            inputBarRadiusDp = clamped;
+            designPreset = PRESET_CUSTOM;
+            configRevision++;
+        }
     }
 
     public static void setFabRadiusDp(int dp) {
-        fabRadiusDp = clamp(dp, MIN_FAB_RADIUS_DP, MAX_FAB_RADIUS_DP);
+        int clamped = clamp(dp, MIN_FAB_RADIUS_DP, MAX_FAB_RADIUS_DP);
+        if (fabRadiusDp != clamped) {
+            fabRadiusDp = clamped;
+            designPreset = PRESET_CUSTOM;
+            configRevision++;
+        }
     }
 
     public static void setBlurIntensity(int intensity) {
-        blurIntensity = clamp(intensity, MIN_BLUR_INTENSITY, MAX_BLUR_INTENSITY);
+        int clamped = clamp(intensity, MIN_BLUR_INTENSITY, MAX_BLUR_INTENSITY);
+        if (blurIntensity != clamped) {
+            blurIntensity = clamped;
+            designPreset = PRESET_CUSTOM;
+            configRevision++;
+        }
     }
 
     public static void setCustomAccentColor(int color) {
         customAccentColor = VelvetColorMath.opaque(color);
         customAccentEnabled = true;
         materialYouEnabled = false;
+        designPreset = PRESET_CUSTOM;
+        configRevision++;
     }
 
     public static void resetDefaults() {

@@ -2,6 +2,7 @@ package org.telegram.messenger.velvet;
 
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.dynamicanimation.animation.DynamicAnimation;
 import androidx.dynamicanimation.animation.SpringAnimation;
@@ -11,12 +12,17 @@ import androidx.dynamicanimation.animation.SpringForce;
  * Hardware-accelerated 120fps spring animation engine for VelvetGram.
  *
  * All animations operate strictly on RenderThread properties ({@code scaleX}, {@code scaleY},
- * {@code translationY}, {@code alpha}) with strict debouncing so rapid typing or fast scrolling
- * stays silky smooth with zero layout thrashing.
+ * {@code translationY}, {@code alpha}) with strict debouncing and per-view active-spring
+ * cancellation so rapid typing or fast taps never spawn competing SpringAnimations.
  */
 public final class VelvetAnimationEngine {
 
     private static final long TYPING_PULSE_MIN_INTERVAL_MS = 90L;
+    private static final int SPRING_TAG_KEY = 0x56454C56; // "VELV" unique view tag key
+    private static final int SLOT_SCALE_X = 0;
+    private static final int SLOT_SCALE_Y = 1;
+    private static final int SLOT_TRANSLATION_Y = 2;
+    private static final int SLOT_COUNT = 3;
     private static long lastTypingPulseMs = 0L;
 
     private VelvetAnimationEngine() {
@@ -113,17 +119,21 @@ public final class VelvetAnimationEngine {
 
         if (composerContainer != null) {
             float targetImpulse = getTypingPulseScale(style);
+            cancelSpring(composerContainer, SLOT_SCALE_X);
+            cancelSpring(composerContainer, SLOT_SCALE_Y);
             composerContainer.setScaleX(targetImpulse);
             composerContainer.setScaleY(targetImpulse);
-            springTo(composerContainer, DynamicAnimation.SCALE_X, 1.0f, stiffness, damping);
-            springTo(composerContainer, DynamicAnimation.SCALE_Y, 1.0f, stiffness, damping);
+            springTo(composerContainer, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness, damping);
+            springTo(composerContainer, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness, damping);
         }
         if (sendButton != null && sendButton.getVisibility() == View.VISIBLE && sendButton.getAlpha() > 0.1f) {
             float btnImpulse = 1.0f + (getTypingPulseScale(style) - 1.0f) * 3.5f;
+            cancelSpring(sendButton, SLOT_SCALE_X);
+            cancelSpring(sendButton, SLOT_SCALE_Y);
             sendButton.setScaleX(btnImpulse);
             sendButton.setScaleY(btnImpulse);
-            springTo(sendButton, DynamicAnimation.SCALE_X, 1.0f, stiffness * 1.1f, damping);
-            springTo(sendButton, DynamicAnimation.SCALE_Y, 1.0f, stiffness * 1.1f, damping);
+            springTo(sendButton, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness * 1.1f, damping);
+            springTo(sendButton, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness * 1.1f, damping);
         }
     }
 
@@ -140,22 +150,27 @@ public final class VelvetAnimationEngine {
         float dipScale = getSendBounceStartScale(style);
 
         if (sendButton != null) {
+            cancelSpring(sendButton, SLOT_SCALE_X);
+            cancelSpring(sendButton, SLOT_SCALE_Y);
             sendButton.setScaleX(dipScale);
             sendButton.setScaleY(dipScale);
-            springTo(sendButton, DynamicAnimation.SCALE_X, 1.0f, stiffness, damping);
-            springTo(sendButton, DynamicAnimation.SCALE_Y, 1.0f, stiffness, damping);
+            springTo(sendButton, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness, damping);
+            springTo(sendButton, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness, damping);
         }
         if (composerContainer != null) {
             float gentleDip = 1.0f - (1.0f - dipScale) * 0.18f;
+            cancelSpring(composerContainer, SLOT_SCALE_X);
+            cancelSpring(composerContainer, SLOT_SCALE_Y);
             composerContainer.setScaleX(gentleDip);
             composerContainer.setScaleY(gentleDip);
-            springTo(composerContainer, DynamicAnimation.SCALE_X, 1.0f, stiffness, getDampingRatio(style));
-            springTo(composerContainer, DynamicAnimation.SCALE_Y, 1.0f, stiffness, getDampingRatio(style));
+            springTo(composerContainer, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness, getDampingRatio(style));
+            springTo(composerContainer, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness, getDampingRatio(style));
         }
     }
 
     /**
-     * Subtle spring upward reveal for cards and list rows.
+     * Subtle spring upward reveal for cards and list rows, with detach cleanup so recycled
+     * views are never stranded translucent or offset.
      */
     public static void animateViewEntrance(View view, int staggerIndex) {
         if (view == null || !isEnabled() || !VelvetConfig.listEntranceAnimation) {
@@ -164,25 +179,102 @@ public final class VelvetAnimationEngine {
         int style = VelvetConfig.animationStyle;
         float stiffness = getStiffness(style);
         float damping = getDampingRatio(style);
-        float startOffset = Math.min(48f, 18f + staggerIndex * 4f);
+        float startOffset = Math.min(48f, 18f + Math.max(0, staggerIndex) * 4f);
 
+        cancelSpring(view, SLOT_TRANSLATION_Y);
+        view.animate().cancel();
         view.setTranslationY(startOffset);
         view.setAlpha(0.0f);
         view.animate().alpha(1.0f).setDuration(180).start();
-        springTo(view, DynamicAnimation.TRANSLATION_Y, 0.0f, stiffness, damping);
+        springTo(view, SLOT_TRANSLATION_Y, DynamicAnimation.TRANSLATION_Y, 0.0f, stiffness, damping);
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                v.removeOnAttachStateChangeListener(this);
+                cancelEntrance(v);
+            }
+        });
+    }
+
+    /**
+     * Animates the first visible screenful of children in a list/settings container once upon open.
+     */
+    public static void animateListEntrance(ViewGroup listContainer) {
+        if (listContainer == null || !isEnabled() || !VelvetConfig.listEntranceAnimation) {
+            return;
+        }
+        int count = Math.min(listContainer.getChildCount(), 10);
+        for (int i = 0; i < count; i++) {
+            View child = listContainer.getChildAt(i);
+            if (child != null && child.getVisibility() == View.VISIBLE) {
+                animateViewEntrance(child, i);
+            }
+        }
+    }
+
+    /**
+     * Cancels any running entrance animation and restores neutral alpha/translation.
+     */
+    public static void cancelEntrance(View view) {
+        if (view == null) {
+            return;
+        }
+        cancelSpring(view, SLOT_TRANSLATION_Y);
+        view.animate().cancel();
+        view.setTranslationY(0f);
+        view.setAlpha(1f);
+    }
+
+    private static SpringAnimation[] getOrCreateSlots(View view) {
+        Object tag = view.getTag(SPRING_TAG_KEY);
+        if (tag instanceof SpringAnimation[]) {
+            return (SpringAnimation[]) tag;
+        }
+        SpringAnimation[] slots = new SpringAnimation[SLOT_COUNT];
+        view.setTag(SPRING_TAG_KEY, slots);
+        return slots;
+    }
+
+    private static void cancelSpring(View view, int slot) {
+        Object tag = view.getTag(SPRING_TAG_KEY);
+        if (tag instanceof SpringAnimation[]) {
+            SpringAnimation[] slots = (SpringAnimation[]) tag;
+            if (slot >= 0 && slot < slots.length && slots[slot] != null) {
+                slots[slot].cancel();
+                slots[slot] = null;
+            }
+        }
     }
 
     private static void springTo(
             View view,
+            int slot,
             DynamicAnimation.ViewProperty property,
             float finalPosition,
             float stiffness,
             float dampingRatio) {
+        if (stiffness <= 0f) {
+            return;
+        }
+        SpringAnimation[] slots = getOrCreateSlots(view);
+        if (slots[slot] != null) {
+            slots[slot].cancel();
+        }
         SpringAnimation anim = new SpringAnimation(view, property, finalPosition);
         SpringForce force = new SpringForce(finalPosition);
         force.setStiffness(stiffness);
         force.setDampingRatio(dampingRatio);
         anim.setSpring(force);
+        anim.addEndListener((animation, canceled, value, velocity) -> {
+            if (slots[slot] == animation) {
+                slots[slot] = null;
+            }
+        });
+        slots[slot] = anim;
         anim.start();
     }
 }

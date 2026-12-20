@@ -8,7 +8,7 @@ package org.telegram.messenger.velvet;
 public final class VelvetColorMath {
 
     public static final int COLOR_AMOLED_BG = 0xFF000000;
-    public static final int COLOR_AMOLED_SURFACE = 0xFF08080C;
+    public static final int COLOR_AMOLED_SURFACE = 0xFF0C0C12;
     public static final int COLOR_AMOLED_PANEL = 0xFF050508;
     public static final int COLOR_AMOLED_IN_BUBBLE = 0xFF121218;
     public static final int COLOR_AMOLED_IN_BUBBLE_SELECTED = 0xFF1E1E28;
@@ -27,6 +27,7 @@ public final class VelvetColorMath {
         public final int outBubble3;
         public final int outBubbleSelected;
         public final int textOnAccent;
+        public final int outTextColor;
         public final boolean isDark;
         public final boolean isAmoled;
 
@@ -39,6 +40,7 @@ public final class VelvetColorMath {
                 int outBubble3,
                 int outBubbleSelected,
                 int textOnAccent,
+                int outTextColor,
                 boolean isDark,
                 boolean isAmoled) {
             this.accent = accent;
@@ -49,6 +51,7 @@ public final class VelvetColorMath {
             this.outBubble3 = outBubble3;
             this.outBubbleSelected = outBubbleSelected;
             this.textOnAccent = textOnAccent;
+            this.outTextColor = outTextColor;
             this.isDark = isDark;
             this.isAmoled = isAmoled;
         }
@@ -204,6 +207,7 @@ public final class VelvetColorMath {
         }
         int outSelected = isDark ? blend(out1, 0xFFFFFFFF, 0.14f) : blend(out1, 0xFF000000, 0.08f);
         int textOnAccent = deriveTextOnAccent(accent);
+        int outTextColor = deriveTextOnAccent(out1);
 
         return new VelvetPalette(
                 accent,
@@ -214,6 +218,7 @@ public final class VelvetColorMath {
                 out3,
                 outSelected,
                 textOnAccent,
+                outTextColor,
                 isDark,
                 amoled
         );
@@ -221,18 +226,27 @@ public final class VelvetColorMath {
 
     /**
      * Parses a hex color string like "#8B5CF6", "8B5CF6", or "#FF8B5CF6".
-     * Returns {@code fallback} on invalid input.
+     * Returns {@code null} on invalid input (safe for pure white {@code #FFFFFF == -1}).
      */
-    public static int parseHexColor(String input, int fallback) {
+    public static Integer parseHexColorOrNull(String input) {
         if (input == null) {
-            return fallback;
+            return null;
         }
         String trimmed = input.trim();
         if (trimmed.startsWith("#")) {
             trimmed = trimmed.substring(1);
         }
         if (trimmed.length() != 6 && trimmed.length() != 8) {
-            return fallback;
+            return null;
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            boolean hex = (c >= '0' && c <= '9')
+                    || (c >= 'a' && c <= 'f')
+                    || (c >= 'A' && c <= 'F');
+            if (!hex) {
+                return null;
+            }
         }
         try {
             long parsed = Long.parseLong(trimmed, 16);
@@ -241,8 +255,17 @@ public final class VelvetColorMath {
             }
             return (int) parsed;
         } catch (NumberFormatException e) {
-            return fallback;
+            return null;
         }
+    }
+
+    /**
+     * Parses a hex color string like "#8B5CF6", "8B5CF6", or "#FF8B5CF6".
+     * Returns {@code fallback} on invalid input.
+     */
+    public static int parseHexColor(String input, int fallback) {
+        Integer parsed = parseHexColorOrNull(input);
+        return parsed != null ? parsed : fallback;
     }
 
     public static String toHexString(int color) {

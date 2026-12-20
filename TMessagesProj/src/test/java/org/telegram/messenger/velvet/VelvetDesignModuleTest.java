@@ -183,4 +183,101 @@ public class VelvetDesignModuleTest {
         assertTrue(VelvetAnimationEngine.getSendBounceStartScale(VelvetConfig.ANIM_VELVET_SPRING)
                 < VelvetAnimationEngine.getSendBounceStartScale(VelvetConfig.ANIM_SUBTLE));
     }
+
+    @Test
+    public void colorMath_parseHexColorOrNull_handlesWhiteWithoutSentinelCollision() {
+        // 0xFFFFFFFF == -1 in Java int; parseHexColorOrNull must accept pure white!
+        Integer white = VelvetColorMath.parseHexColorOrNull("#FFFFFF");
+        assertTrue(white != null);
+        assertEquals(0xFFFFFFFF, white.intValue());
+
+        Integer whiteNoHash = VelvetColorMath.parseHexColorOrNull("ffffff");
+        assertTrue(whiteNoHash != null);
+        assertEquals(0xFFFFFFFF, whiteNoHash.intValue());
+
+        Integer whiteArgb = VelvetColorMath.parseHexColorOrNull("#FFFFFFFF");
+        assertTrue(whiteArgb != null);
+        assertEquals(0xFFFFFFFF, whiteArgb.intValue());
+
+        Integer black = VelvetColorMath.parseHexColorOrNull("#000000");
+        assertTrue(black != null);
+        assertEquals(0xFF000000, black.intValue());
+
+        // Reject signed/malformed strings like "+12345" or "-12345"
+        assertEquals(null, VelvetColorMath.parseHexColorOrNull("+12345"));
+        assertEquals(null, VelvetColorMath.parseHexColorOrNull("-12345"));
+        assertEquals(null, VelvetColorMath.parseHexColorOrNull("#XYZ123"));
+        assertEquals(null, VelvetColorMath.parseHexColorOrNull(""));
+        assertEquals(null, VelvetColorMath.parseHexColorOrNull(null));
+    }
+
+    @Test
+    public void colorMath_allAccentSwatchesMaintainReadableContrastInAllModes() {
+        boolean[][] modes = new boolean[][] {
+                { false, false }, // Light
+                { true, false },  // Dark
+                { true, true }    // Pure AMOLED
+        };
+        for (int swatch : VelvetConfig.ACCENT_SWATCHES) {
+            for (boolean[] mode : modes) {
+                VelvetColorMath.VelvetPalette p = VelvetColorMath.computePalette(swatch, mode[0], mode[1]);
+                // Any color's max contrast against {#FFFFFF, #111116} is mathematically >= 4.34 (WCAG AA UI >= 3.0).
+                double onAccentContrast = VelvetColorMath.contrastRatio(p.textOnAccent, p.accent);
+                assertTrue("Low contrast on accent for " + VelvetColorMath.toHexString(swatch)
+                        + " (dark=" + mode[0] + "): " + onAccentContrast, onAccentContrast >= 4.2);
+
+                double outTextContrast = VelvetColorMath.contrastRatio(p.outTextColor, p.outBubble1);
+                assertTrue("Low contrast on outBubble for " + VelvetColorMath.toHexString(swatch)
+                        + " (dark=" + mode[0] + "): " + outTextContrast, outTextContrast >= 4.2);
+            }
+        }
+        // Specifically verify light Pearl Monochrome swatch gets dark foreground text (not unreadable white-on-white)
+        VelvetColorMath.VelvetPalette pearlDark = VelvetColorMath.computePalette(0xFFE2E8F0, true, true);
+        assertEquals(0xFF111116, pearlDark.textOnAccent);
+        assertTrue(VelvetColorMath.contrastRatio(pearlDark.textOnAccent, pearlDark.accent) > 10.0);
+    }
+
+    @Test
+    public void config_presetsSyncSharedConfigBubbleRadiusAndRevisionTracksMutations() {
+        int rev0 = VelvetConfig.configRevision;
+        VelvetConfig.applyPresetValues(VelvetConfig.PRESET_AMETHYST_GLASS);
+        assertTrue(VelvetConfig.configRevision > rev0);
+        assertEquals(VelvetConfig.bubbleRadiusDp, org.telegram.messenger.SharedConfig.bubbleRadius);
+
+        int rev1 = VelvetConfig.configRevision;
+        VelvetConfig.setCardRadiusDp(26);
+        assertTrue(VelvetConfig.configRevision > rev1);
+        assertEquals(VelvetConfig.PRESET_CUSTOM, VelvetConfig.designPreset);
+
+        int rev2 = VelvetConfig.configRevision;
+        VelvetConfig.setCardRadiusDp(26); // no-op same value
+        assertEquals(rev2, VelvetConfig.configRevision);
+
+        VelvetConfig.setCustomAccentColor(0xFFFFFFFF);
+        assertEquals(0xFFFFFFFF, VelvetConfig.customAccentColor);
+        assertEquals(VelvetConfig.PRESET_CUSTOM, VelvetConfig.designPreset);
+    }
+
+    @Test
+    public void radiusHelper_liquidGlassMultiplierAndGlassAlphaModulation() {
+        VelvetConfig.frostedBlurEnabled = false;
+        assertEquals(0f, VelvetRadiusHelper.getLiquidGlassIntensityMultiplier(), 1e-5f);
+        assertEquals(0x80123456, VelvetRadiusHelper.adjustGlassBackgroundAlpha(0x80123456));
+
+        VelvetConfig.frostedBlurEnabled = true;
+        VelvetConfig.setBlurIntensity(0);
+        float multMin = VelvetRadiusHelper.getLiquidGlassIntensityMultiplier();
+        int alphaAtMin = VelvetColorMath.alpha(VelvetRadiusHelper.adjustGlassBackgroundAlpha(0xAA202030));
+
+        VelvetConfig.setBlurIntensity(100);
+        float multMax = VelvetRadiusHelper.getLiquidGlassIntensityMultiplier();
+        int alphaAtMax = VelvetColorMath.alpha(VelvetRadiusHelper.adjustGlassBackgroundAlpha(0xAA202030));
+
+        assertTrue(multMin > 0f && multMax > multMin);
+        assertTrue("Higher blur intensity should produce clearer glass alpha", alphaAtMax < alphaAtMin);
+
+        // Opaque (255) and fully transparent (0) colors remain untouched
+        assertEquals(0xFF123456, VelvetRadiusHelper.adjustGlassBackgroundAlpha(0xFF123456));
+        assertEquals(0x00123456, VelvetRadiusHelper.adjustGlassBackgroundAlpha(0x00123456));
+    }
 }

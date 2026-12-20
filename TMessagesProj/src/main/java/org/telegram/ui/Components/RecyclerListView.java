@@ -2749,6 +2749,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        // VelvetGram start
+        syncVelvetCardRadius();
+        // VelvetGram end
         if (itemsEnterAnimator != null) {
             itemsEnterAnimator.dispatchDraw();
         }
@@ -3406,6 +3409,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public static final int TAG_NOT_SECTION = -33024;
 
     public void disableSections() {
+        // VelvetGram start
+        velvetDynamicCardRadius = false;
+        velvetAppliedCardRadiusPx = -1;
+        // VelvetGram end
         ThemeBind.listSelectorColor(this, Theme.key_listSelector, resourcesProvider);
         bitmapSectionsDrawBackground = false;
         this.isSectionView = null;
@@ -3525,11 +3532,51 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         invalidate();
     }
 
+    // VelvetGram start
+    private boolean velvetDynamicCardRadius;
+    private int velvetAppliedCardRadiusPx = -1;
+
+    private void syncVelvetCardRadius() {
+        if (!velvetDynamicCardRadius || drawSectionBackground == null) {
+            return;
+        }
+        int desired = org.telegram.messenger.velvet.VelvetRadiusHelper.getCardRadiusPx();
+        if (velvetAppliedCardRadiusPx != desired) {
+            velvetAppliedCardRadiusPx = desired;
+            this.sectionRadius = desired;
+            this.sectionRadiusTop = new float[] {
+                desired, desired,
+                desired, desired,
+                0, 0,
+                0, 0
+            };
+            this.sectionRadiusBottom = new float[] {
+                0, 0,
+                0, 0,
+                desired, desired,
+                desired, desired
+            };
+            installSectionsDecoration();
+            invalidateItemDecorations();
+        }
+    }
+    // VelvetGram end
+
     public void setSections() {
-        setSections(dp(12), dp(16), false);
+        // VelvetGram start
+        velvetDynamicCardRadius = true;
+        int r = org.telegram.messenger.velvet.VelvetRadiusHelper.getCardRadiusPx();
+        velvetAppliedCardRadiusPx = r;
+        setSections(dp(12), r, false);
+        // VelvetGram end
     }
     public void setSections(boolean topPadding) {
-        setSections(dp(12), dp(16), topPadding);
+        // VelvetGram start
+        velvetDynamicCardRadius = true;
+        int r = org.telegram.messenger.velvet.VelvetRadiusHelper.getCardRadiusPx();
+        velvetAppliedCardRadiusPx = r;
+        setSections(dp(12), r, topPadding);
+        // VelvetGram end
     }
     public void setSections(int padding, float roundRadius, boolean topPadding) {
         final Utilities.CallbackReturn<View, Boolean> isSectionView =
@@ -3617,6 +3664,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && Theme.isCurrentThemeDark()) {
+            return org.telegram.messenger.velvet.VelvetColorMath.COLOR_AMOLED_SURFACE;
+        }
+        // VelvetGram end
         return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 

@@ -8761,7 +8761,9 @@ public class Theme {
     }
 
     public static int getCurrentColor(int key) {
-        return currentColors.get(key);
+        // VelvetGram start
+        return org.telegram.messenger.velvet.VelvetThemeEngine.overrideColor(key, currentColors.get(key));
+        // VelvetGram end
     }
 
     public static int getColor(int key) {

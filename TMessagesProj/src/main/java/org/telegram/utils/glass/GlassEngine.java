@@ -659,20 +659,36 @@ public class GlassEngine {
 
     private static GlassSettings glassSettings;
     private static int glassSettingsGenerationId;
+    // VelvetGram start
+    private static int velvetLastGlassRevision = -1;
+    // VelvetGram end
 
     private static void checkGlassSettings() {
-        final boolean isBlurEnabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
-        final boolean isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        // VelvetGram start
+        final boolean velvetBlur = org.telegram.messenger.velvet.VelvetConfig.frostedBlurEnabled;
+        final int velvetRev = org.telegram.messenger.velvet.VelvetConfig.configRevision;
+        final boolean isBlurEnabled = velvetBlur && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
+        final boolean isLiquidGlassEnabled = velvetBlur && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
 
         final boolean glassSettingsInvalidated = glassSettings == null
             || glassSettings.isBlurEnabled != isBlurEnabled
-            || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled;
+            || glassSettings.isLiquidGlassEnabled != isLiquidGlassEnabled
+            || velvetLastGlassRevision != velvetRev;
 
         if (glassSettingsInvalidated) {
+            velvetLastGlassRevision = velvetRev;
             glassSettings = new GlassSettings(isBlurEnabled, isLiquidGlassEnabled);
             glassSettingsGenerationId++;
         }
+        // VelvetGram end
     }
+
+    // VelvetGram start
+    public static void invalidateVelvetGlass() {
+        velvetLastGlassRevision = -1;
+        glassSettingsGenerationId++;
+    }
+    // VelvetGram end
 
     public static GlassSettings getCurrentGlassSettings() {
         checkGlassSettings();

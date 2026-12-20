@@ -54,6 +54,18 @@ public class VelvetPreviewView extends View {
     private String previewOutgoing;
     private String previewHint;
 
+    private int cachedW = -1;
+    private int cachedH = -1;
+    private int cachedAccent;
+    private int cachedOut1;
+    private int cachedOut2;
+    private boolean cachedDark;
+    private boolean cachedBlur;
+    private int cachedBlurIntensity = -1;
+    private LinearGradient cachedAuraGradient;
+    private LinearGradient cachedAvatarGradient;
+    private LinearGradient cachedOutGradient;
+
     public VelvetPreviewView(Context context) {
         super(context);
         setWillNotDraw(false);
@@ -118,16 +130,74 @@ public class VelvetPreviewView extends View {
         canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardPaint);
 
         // Soft velvet ambient aura glow inside the card
-        if (VelvetConfig.frostedBlurEnabled) {
-            float blurStrength = VelvetRadiusHelper.getBlurIntensityFraction();
-            int auraAlpha = Math.round((isDark ? 48 : 34) * blurStrength);
-            auraPaint.setShader(new LinearGradient(
-                    cardRect.left, cardRect.top,
-                    cardRect.right, cardRect.bottom,
-                    VelvetColorMath.withAlpha(palette.accent, auraAlpha),
-                    VelvetColorMath.withAlpha(palette.outBubble2, Math.max(8, auraAlpha / 3)),
+        boolean needShaders = cachedW != w || cachedH != h
+                || cachedAccent != palette.accent
+                || cachedOut1 != palette.outBubble1
+                || cachedOut2 != palette.outBubble2
+                || cachedDark != isDark
+                || cachedBlur != VelvetConfig.frostedBlurEnabled
+                || cachedBlurIntensity != VelvetConfig.blurIntensity;
+
+        // Precompute geometry rectangles before shader rebuild
+        float avatarSize = dp(40);
+        float avatarLeft = cardRect.left + dp(14);
+        float avatarTop = cardRect.top + dp(14);
+        avatarRect.set(avatarLeft, avatarTop, avatarLeft + avatarSize, avatarTop + avatarSize);
+
+        float bubbleRad = dp(VelvetConfig.bubbleRadiusDp);
+        float inLeft = avatarRect.right + dp(10);
+        float inTop = avatarTop;
+        float inWidth = Math.min(cardRect.width() * 0.56f, dp(195));
+        float inHeight = dp(38);
+        inBubbleRect.set(inLeft, inTop, inLeft + inWidth, inTop + inHeight);
+
+        float outWidth = Math.min(cardRect.width() * 0.62f, dp(212));
+        float outHeight = dp(40);
+        float outRight = cardRect.right - dp(14);
+        float outTop = inBubbleRect.bottom + dp(10);
+        outBubbleRect.set(outRight - outWidth, outTop, outRight, outTop + outHeight);
+
+        if (needShaders) {
+            cachedW = w;
+            cachedH = h;
+            cachedAccent = palette.accent;
+            cachedOut1 = palette.outBubble1;
+            cachedOut2 = palette.outBubble2;
+            cachedDark = isDark;
+            cachedBlur = VelvetConfig.frostedBlurEnabled;
+            cachedBlurIntensity = VelvetConfig.blurIntensity;
+
+            if (VelvetConfig.frostedBlurEnabled) {
+                float blurStrength = VelvetRadiusHelper.getBlurIntensityFraction();
+                int auraAlpha = Math.round((isDark ? 48 : 34) * blurStrength);
+                cachedAuraGradient = new LinearGradient(
+                        cardRect.left, cardRect.top,
+                        cardRect.right, cardRect.bottom,
+                        VelvetColorMath.withAlpha(palette.accent, auraAlpha),
+                        VelvetColorMath.withAlpha(palette.outBubble2, Math.max(8, auraAlpha / 3)),
+                        Shader.TileMode.CLAMP
+                );
+            } else {
+                cachedAuraGradient = null;
+            }
+            cachedAvatarGradient = new LinearGradient(
+                    avatarRect.left, avatarRect.top,
+                    avatarRect.right, avatarRect.bottom,
+                    palette.accent,
+                    palette.outBubble2,
                     Shader.TileMode.CLAMP
-            ));
+            );
+            cachedOutGradient = new LinearGradient(
+                    outBubbleRect.left, outBubbleRect.top,
+                    outBubbleRect.right, outBubbleRect.bottom,
+                    palette.outBubble1,
+                    palette.outBubble2,
+                    Shader.TileMode.CLAMP
+            );
+        }
+
+        if (VelvetConfig.frostedBlurEnabled && cachedAuraGradient != null) {
+            auraPaint.setShader(cachedAuraGradient);
             canvas.drawRoundRect(cardRect, cardRadius, cardRadius, auraPaint);
         }
 
@@ -139,21 +209,11 @@ public class VelvetPreviewView extends View {
         canvas.drawRoundRect(cardRect, cardRadius, cardRadius, rimPaint);
 
         // Mini Avatar (live avatarRadiusDp)
-        float avatarSize = dp(40);
-        float avatarLeft = cardRect.left + dp(14);
-        float avatarTop = cardRect.top + dp(14);
-        avatarRect.set(avatarLeft, avatarTop, avatarLeft + avatarSize, avatarTop + avatarSize);
         float avatarRad = VelvetRadiusHelper.computeProportionalAvatarRadius(
                 VelvetConfig.avatarRadiusDp,
                 Math.round(avatarSize / 2f)
         );
-        avatarPaint.setShader(new LinearGradient(
-                avatarRect.left, avatarRect.top,
-                avatarRect.right, avatarRect.bottom,
-                palette.accent,
-                palette.outBubble2,
-                Shader.TileMode.CLAMP
-        ));
+        avatarPaint.setShader(cachedAvatarGradient);
         canvas.drawRoundRect(avatarRect, avatarRad, avatarRad, avatarPaint);
 
         avatarLetterPaint.setColor(palette.textOnAccent);
@@ -161,12 +221,6 @@ public class VelvetPreviewView extends View {
         canvas.drawText("VG", avatarRect.centerX(), textBaseline, avatarLetterPaint);
 
         // Incoming bubble (live bubbleRadiusDp)
-        float bubbleRad = dp(VelvetConfig.bubbleRadiusDp);
-        float inLeft = avatarRect.right + dp(10);
-        float inTop = avatarTop;
-        float inWidth = Math.min(cardRect.width() * 0.56f, dp(195));
-        float inHeight = dp(38);
-        inBubbleRect.set(inLeft, inTop, inLeft + inWidth, inTop + inHeight);
         inBubblePaint.setColor(amoled ? VelvetColorMath.COLOR_AMOLED_IN_BUBBLE : (isDark ? 0xFF222433 : 0xFFFFFFFF));
         canvas.drawRoundRect(inBubbleRect, bubbleRad, bubbleRad, inBubblePaint);
 
@@ -179,24 +233,10 @@ public class VelvetPreviewView extends View {
         );
 
         // Outgoing bubble with live accent gradient (live bubbleRadiusDp)
-        float outWidth = Math.min(cardRect.width() * 0.62f, dp(212));
-        float outHeight = dp(40);
-        float outRight = cardRect.right - dp(14);
-        float outTop = inBubbleRect.bottom + dp(10);
-        outBubbleRect.set(outRight - outWidth, outTop, outRight, outTop + outHeight);
-        outBubblePaint.setShader(new LinearGradient(
-                outBubbleRect.left, outBubbleRect.top,
-                outBubbleRect.right, outBubbleRect.bottom,
-                palette.outBubble1,
-                palette.outBubble2,
-                Shader.TileMode.CLAMP
-        ));
+        outBubblePaint.setShader(cachedOutGradient);
         canvas.drawRoundRect(outBubbleRect, bubbleRad, bubbleRad, outBubblePaint);
 
-        int outTextColor = isDark
-                ? 0xFFFFFFFF
-                : VelvetColorMath.deriveTextOnAccent(palette.outBubble1);
-        textPaint.setColor(outTextColor);
+        textPaint.setColor(palette.outTextColor);
         canvas.drawText(
                 previewOutgoing,
                 outBubbleRect.left + dp(13),

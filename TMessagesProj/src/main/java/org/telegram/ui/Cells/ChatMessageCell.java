@@ -1868,6 +1868,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         avatarImage = new ImageReceiver();
         avatarImage.setAllowLoadingOnAttachedOnly(true);
         // VelvetGram start
+        velvetAvatarRevision = org.telegram.messenger.velvet.VelvetConfig.configRevision;
         avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(dp(21)));
         // VelvetGram end
         avatarDrawable = new AvatarDrawable();
@@ -12405,6 +12406,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
 
             if (isAvatarVisible) {
+                // VelvetGram start
+                syncVelvetAvatarRadius();
+                // VelvetGram end
                 avatarImage.setImageCoords(dp(currentMessageObject.isRepostPreview ? 15 : 6), avatarImage.getImageY(), dp(currentMessageObject.isRepostPreview ? 36 : 42), dp(currentMessageObject.isRepostPreview ? 36 : 42));
             }
 
@@ -17259,8 +17263,26 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return h;
     }
 
+    // VelvetGram start
+    private int velvetAvatarRevision = -1;
+
+    private void syncVelvetAvatarRadius() {
+        int rev = org.telegram.messenger.velvet.VelvetConfig.configRevision;
+        if (velvetAvatarRevision != rev && avatarImage != null) {
+            velvetAvatarRevision = rev;
+            avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(dp(21)));
+        }
+    }
+    // VelvetGram end
+
     public ImageReceiver getAvatarImage() {
-        return isAvatarVisible ? avatarImage : null;
+        // VelvetGram start
+        if (isAvatarVisible) {
+            syncVelvetAvatarRadius();
+            return avatarImage;
+        }
+        return null;
+        // VelvetGram end
     }
 
     public float getCheckBoxTranslation() {

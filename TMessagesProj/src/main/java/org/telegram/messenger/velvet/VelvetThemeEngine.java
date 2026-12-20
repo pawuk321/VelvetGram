@@ -1,13 +1,16 @@
 package org.telegram.messenger.velvet;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Build;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.utils.glass.GlassEngine;
 
 /**
  * Zero-allocation O(1) color override engine for VelvetGram.
@@ -112,7 +115,9 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_actionBarTabLine, palette.accent);
             put(colors, mask, Theme.key_chats_actionBackground, palette.accent);
             put(colors, mask, Theme.key_chats_actionPressedBackground, palette.accentPressed);
+            put(colors, mask, Theme.key_chats_actionIcon, palette.textOnAccent);
             put(colors, mask, Theme.key_chats_unreadCounter, palette.accent);
+            put(colors, mask, Theme.key_chats_unreadCounterText, palette.textOnAccent);
             put(colors, mask, Theme.key_chats_pinnedIcon, palette.accent);
             put(colors, mask, Theme.key_switchTrackChecked, palette.accent);
             put(colors, mask, Theme.key_switch2TrackChecked, palette.accent);
@@ -121,10 +126,13 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_radioBackgroundChecked, palette.accent);
             put(colors, mask, Theme.key_featuredStickers_addButton, palette.accent);
             put(colors, mask, Theme.key_featuredStickers_addButtonPressed, palette.accentPressed);
+            put(colors, mask, Theme.key_featuredStickers_buttonText, palette.textOnAccent);
             put(colors, mask, Theme.key_profile_actionBackground, palette.accent);
+            put(colors, mask, Theme.key_profile_actionIcon, palette.textOnAccent);
             put(colors, mask, Theme.key_avatar_backgroundActionBarBlue, palette.accent);
             put(colors, mask, Theme.key_player_progress, palette.accent);
             put(colors, mask, Theme.key_chat_goDownButtonCounterBackground, palette.accent);
+            put(colors, mask, Theme.key_chat_goDownButtonCounter, palette.textOnAccent);
 
             // Chat accents & outgoing gradient bubbles
             put(colors, mask, Theme.key_chat_messagePanelSend, palette.accent);
@@ -137,6 +145,7 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_chat_outBubbleGradient1, palette.outBubble1);
             put(colors, mask, Theme.key_chat_outBubbleGradient2, palette.outBubble2);
             put(colors, mask, Theme.key_chat_outBubbleGradient3, palette.outBubble3);
+            put(colors, mask, Theme.key_chat_messageTextOut, palette.outTextColor);
         }
 
         if (amoled) {
@@ -180,20 +189,48 @@ public final class VelvetThemeEngine {
     }
 
     /**
-     * Applies current VelvetConfig theme & geometry settings and refreshes all visible UI live.
+     * Applies current VelvetConfig theme, blur, and geometry settings and refreshes all visible UI live.
+     * Delegates to {@link Theme#refreshThemeColors(boolean, boolean)} once to avoid duplicate rebuilds
+     * and redundant {@code didSetNewTheme} broadcasts.
      */
     public static void applyAndRefresh(Context context) {
-        SharedConfig.bubbleRadius = VelvetConfig.bubbleRadiusDp;
-        rebuildColorTable(context);
+        syncBubbleRadiusToTelegramPrefs();
+        VelvetConfig.bumpRevision();
         try {
-            Theme.applyCommonTheme();
-            Theme.refreshThemeColors(true, true);
+            GlassEngine.invalidateVelvetGlass();
         } catch (Throwable ignored) {
         }
         try {
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false);
-            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.didSetNewTheme, false);
+            Theme.refreshThemeColors(true, true);
+        } catch (Throwable ignored) {
+            rebuildColorTable(context);
+        }
+    }
+
+    /**
+     * Lightweight live refresh for corner-radius and glass-blur slider adjustments without
+     * rebuilding the full theme color table or reloading wallpapers.
+     */
+    public static void applyGeometryAndBlur(Context context) {
+        syncBubbleRadiusToTelegramPrefs();
+        VelvetConfig.bumpRevision();
+        try {
+            GlassEngine.invalidateVelvetGlass();
+        } catch (Throwable ignored) {
+        }
+        try {
+            ThemeBind.updateAll();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, false);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void syncBubbleRadiusToTelegramPrefs() {
+        SharedConfig.bubbleRadius = VelvetConfig.bubbleRadiusDp;
+        try {
+            SharedPreferences prefs = MessagesController.getGlobalMainSettings();
+            if (prefs != null) {
+                prefs.edit().putInt("bubbleRadius", SharedConfig.bubbleRadius).apply();
             }
         } catch (Throwable ignored) {
         }

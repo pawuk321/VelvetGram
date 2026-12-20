@@ -88,4 +88,45 @@ public final class VelvetRadiusHelper {
         );
         return 0.15f + (clamped / 100.0f) * 0.85f;
     }
+
+    /**
+     * Scales Telegram's Liquid Glass refraction intensity smoothly based on {@link VelvetConfig#blurIntensity}.
+     * At default 75%, returns ~1.0f; range is [0.20f, 1.35f] when enabled, 0f when blur is disabled.
+     */
+    public static float getLiquidGlassIntensityMultiplier() {
+        if (!VelvetConfig.frostedBlurEnabled) {
+            return 0f;
+        }
+        int clamped = VelvetConfig.clamp(
+                VelvetConfig.blurIntensity,
+                VelvetConfig.MIN_BLUR_INTENSITY,
+                VelvetConfig.MAX_BLUR_INTENSITY
+        );
+        return 0.20f + (clamped / 100.0f) * 1.15f;
+    }
+
+    /**
+     * Modulates translucent glass background alpha according to {@link VelvetConfig#blurIntensity}.
+     * Higher blur intensity makes the glass tint cleaner/clearer so more frosted backdrop shows through;
+     * lower intensity makes the tint denser/more opaque. Fully opaque (255) and fully transparent (0)
+     * colors are preserved unchanged.
+     */
+    public static int adjustGlassBackgroundAlpha(int baseColor) {
+        if (!VelvetConfig.frostedBlurEnabled) {
+            return baseColor;
+        }
+        int baseAlpha = VelvetColorMath.alpha(baseColor);
+        if (baseAlpha <= 0 || baseAlpha >= 255) {
+            return baseColor;
+        }
+        int clamped = VelvetConfig.clamp(
+                VelvetConfig.blurIntensity,
+                VelvetConfig.MIN_BLUR_INTENSITY,
+                VelvetConfig.MAX_BLUR_INTENSITY
+        );
+        // At 75% (default), scale is ~1.0; at 0% -> 1.24x denser tint; at 100% -> 0.88x clearer glass.
+        float scale = 1.24f - (clamped / 100.0f) * 0.36f;
+        int adjustedAlpha = VelvetConfig.clamp(Math.round(baseAlpha * scale), 32, 248);
+        return VelvetColorMath.withAlpha(baseColor, adjustedAlpha);
+    }
 }

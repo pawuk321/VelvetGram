@@ -344,6 +344,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         });
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
+        // VelvetGram start
+        listView.post(() -> org.telegram.messenger.velvet.VelvetAnimationEngine.animateListEntrance(listView));
+        // VelvetGram end
 
         actionBarFadeView = new View(context);
         actionBarFadeView.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarFadeView));

@@ -623,6 +623,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     private int buttonTop;
     private StaticLayout buttonLayout;
+    // VelvetGram start
+    private int velvetAvatarRevision = -1;
+    // VelvetGram end
 
     private Stack<SpoilerEffect> spoilersPool = new Stack<>();
     private List<SpoilerEffect> spoilers = new ArrayList<>();
@@ -4819,6 +4822,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (drawAvatar && (!(isTopic && forumTopic != null && forumTopic.id == 1) || archivedChatsDrawable == null || !archivedChatsDrawable.isDraw())) {
+            // VelvetGram start
+            if (velvetAvatarRevision != org.telegram.messenger.velvet.VelvetConfig.configRevision) {
+                velvetAvatarRevision = org.telegram.messenger.velvet.VelvetConfig.configRevision;
+                if (!drawMonoforumAvatar) {
+                    int baseRad = drawCommunityAvatar ? dp(24) : dp(isDialogCell ? 28 : 26);
+                    avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(baseRad));
+                }
+            }
+            // VelvetGram end
             if (drawMonoforumAvatar) {
                 if (bubbleClip == null) {
                     bubbleClip = new PhotoBubbleClip();
