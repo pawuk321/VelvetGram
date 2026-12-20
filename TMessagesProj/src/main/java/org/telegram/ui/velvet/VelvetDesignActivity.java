@@ -809,17 +809,16 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 chip.setOnClickListener(v -> {
                     VelvetConfig.applyPresetValues(presetId);
                     persistAndApply(getContext(), true);
-                    VelvetAnimationEngine.animateSendBounce(v, previewView);
-                    if (listAdapter != null) {
-                        listAdapter.notifyDataSetChanged();
-                    }
+                    VelvetAnimationEngine.animateSendBounce(previewView, null);
                 });
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
                 );
-                lp.rightMargin = dp(8);
+                if (i < presets.length - 1) {
+                    lp.rightMargin = dp(8);
+                }
                 row.addView(chip, lp);
             }
         }
@@ -844,7 +843,9 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         void refresh() {
             setBackgroundColor(Color.TRANSPARENT);
             row.removeAllViews();
-            for (int swatchColor : VelvetConfig.ACCENT_SWATCHES) {
+            int[] swatches = VelvetConfig.ACCENT_SWATCHES;
+            for (int i = 0; i < swatches.length; i++) {
+                int swatchColor = swatches[i];
                 boolean selected = VelvetConfig.customAccentEnabled
                         && !VelvetConfig.materialYouEnabled
                         && VelvetConfig.customAccentColor == swatchColor;
@@ -852,13 +853,12 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 dot.setOnClickListener(v -> {
                     VelvetConfig.setCustomAccentColor(swatchColor);
                     persistAndApply(getContext(), true);
-                    VelvetAnimationEngine.animateSendBounce(v, previewView);
-                    if (listAdapter != null) {
-                        listAdapter.notifyDataSetChanged();
-                    }
+                    VelvetAnimationEngine.animateSendBounce(previewView, null);
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
-                lp.rightMargin = dp(10);
+                if (i < swatches.length - 1) {
+                    lp.rightMargin = dp(10);
+                }
                 row.addView(dot, lp);
             }
         }
@@ -1009,7 +1009,10 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             row.removeAllViews();
             int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
 
-            for (LauncherIconController.LauncherIcon icon : LauncherIconController.LauncherIcon.values()) {
+            LauncherIconController.LauncherIcon[] icons = LauncherIconController.LauncherIcon.values();
+            for (int i = 0; i < icons.length; i++) {
+                final int iconIndex = i;
+                final LauncherIconController.LauncherIcon icon = icons[i];
                 boolean active = LauncherIconController.isEnabled(icon);
                 boolean locked = icon.premium && !UserConfig.hasPremiumOnAccounts() && !VelvetConfig.unlockAllAppIcons;
                 LinearLayout item = new LinearLayout(getContext());
@@ -1028,6 +1031,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 }
                 item.setBackground(cardBg);
 
+                FrameLayout iconContainer = new FrameLayout(getContext());
                 FrameLayout iconFrame = new FrameLayout(getContext());
                 iconFrame.setBackgroundResource(icon.background);
                 iconFrame.setOutlineProvider(APP_ICON_OUTLINE_PROVIDER);
@@ -1036,12 +1040,13 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 fg.setImageResource(icon.foreground);
                 fg.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 iconFrame.addView(fg, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
+                iconContainer.addView(iconFrame, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
                 if (locked) {
                     ImageView lockIcon = new ImageView(getContext());
                     lockIcon.setImageResource(R.drawable.msg_mini_premiumlock);
-                    iconFrame.addView(lockIcon, LayoutHelper.createFrame(16, 16, Gravity.END | Gravity.BOTTOM, 0, 0, 2, 2));
+                    iconContainer.addView(lockIcon, LayoutHelper.createFrame(16, 16, Gravity.END | Gravity.BOTTOM, 0, 0, 2, 2));
                 }
-                item.addView(iconFrame, LayoutHelper.createLinear(48, 48));
+                item.addView(iconContainer, LayoutHelper.createLinear(48, 48));
 
                 TextView label = new TextView(getContext());
                 label.setText(LocaleController.getString(icon.title));
@@ -1064,8 +1069,9 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                         return;
                     }
                     LauncherIconController.setIcon(icon);
-                    VelvetAnimationEngine.animateSendBounce(v, null);
                     refresh();
+                    View bounceTarget = iconIndex < row.getChildCount() ? row.getChildAt(iconIndex) : null;
+                    VelvetAnimationEngine.animateSendBounce(bounceTarget, null);
                     BulletinFactory.of(VelvetDesignActivity.this).createSimpleBulletin(
                             R.raw.done,
                             LocaleController.formatString(R.string.AppIconChangedTo, LocaleController.getString(icon.title))
@@ -1073,7 +1079,9 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 });
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(74), ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.rightMargin = dp(6);
+                if (i < icons.length - 1) {
+                    lp.rightMargin = dp(6);
+                }
                 row.addView(item, lp);
             }
         }

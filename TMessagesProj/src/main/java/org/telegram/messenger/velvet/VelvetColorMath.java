@@ -28,6 +28,7 @@ public final class VelvetColorMath {
         public final int outBubbleSelected;
         public final int textOnAccent;
         public final int outTextColor;
+        public final int outLinkColor;
         public final boolean isDark;
         public final boolean isAmoled;
 
@@ -41,6 +42,7 @@ public final class VelvetColorMath {
                 int outBubbleSelected,
                 int textOnAccent,
                 int outTextColor,
+                int outLinkColor,
                 boolean isDark,
                 boolean isAmoled) {
             this.accent = accent;
@@ -52,6 +54,7 @@ public final class VelvetColorMath {
             this.outBubbleSelected = outBubbleSelected;
             this.textOnAccent = textOnAccent;
             this.outTextColor = outTextColor;
+            this.outLinkColor = outLinkColor;
             this.isDark = isDark;
             this.isAmoled = isAmoled;
         }
@@ -182,6 +185,28 @@ public final class VelvetColorMath {
         return adjusted;
     }
 
+    /**
+     * Derives a tinted link color from {@code accent} that maintains WCAG AA text contrast
+     * against {@code surface} (whether the bubble surface is dark or light).
+     */
+    public static int deriveLinkColorOnSurface(int accent, int surface) {
+        int base = opaque(accent);
+        int bg = opaque(surface);
+        int target = deriveTextOnAccent(bg);
+        int start = blend(base, target, 0.35f);
+        if (contrastRatio(start, bg) >= 4.5) {
+            return start;
+        }
+        for (int step = 1; step <= 6; step++) {
+            float ratio = Math.min(1.0f, 0.35f + step * 0.11f);
+            int candidate = blend(base, target, ratio);
+            if (contrastRatio(candidate, bg) >= 4.5) {
+                return candidate;
+            }
+        }
+        return target;
+    }
+
     public static int derivePressedColor(int accent, boolean isDark) {
         return isDark ? blend(opaque(accent), 0xFFFFFFFF, 0.16f)
                 : blend(opaque(accent), 0xFF000000, 0.16f);
@@ -208,6 +233,7 @@ public final class VelvetColorMath {
         int outSelected = isDark ? blend(out1, 0xFFFFFFFF, 0.14f) : blend(out1, 0xFF000000, 0.08f);
         int textOnAccent = deriveTextOnAccent(accent);
         int outTextColor = deriveTextOnAccent(out1);
+        int outLinkColor = deriveLinkColorOnSurface(accent, out1);
 
         return new VelvetPalette(
                 accent,
@@ -219,6 +245,7 @@ public final class VelvetColorMath {
                 outSelected,
                 textOnAccent,
                 outTextColor,
+                outLinkColor,
                 isDark,
                 amoled
         );

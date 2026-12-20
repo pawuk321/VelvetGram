@@ -22,8 +22,17 @@ import org.telegram.utils.glass.GlassEngine;
  */
 public final class VelvetThemeEngine {
 
-    private static volatile int[] overrideColors;
-    private static volatile boolean[] overrideMask;
+    private static final class OverrideTable {
+        final int[] colors;
+        final boolean[] mask;
+
+        OverrideTable(int[] colors, boolean[] mask) {
+            this.colors = colors;
+            this.mask = mask;
+        }
+    }
+
+    private static volatile OverrideTable overrideTable;
     private static volatile boolean lastBuiltDark;
     private static volatile int lastResolvedAccent = 0xFF8B5CF6;
 
@@ -37,13 +46,12 @@ public final class VelvetThemeEngine {
         if (!VelvetConfig.isThemeOverrideActive()) {
             return baseColor;
         }
-        int[] colors = overrideColors;
-        boolean[] mask = overrideMask;
-        if (colors == null || mask == null) {
+        OverrideTable table = overrideTable;
+        if (table == null) {
             return baseColor;
         }
-        if (key >= 0 && key < colors.length && mask[key]) {
-            return colors[key];
+        if (key >= 0 && key < table.colors.length && table.mask[key]) {
+            return table.colors[key];
         }
         return baseColor;
     }
@@ -80,8 +88,7 @@ public final class VelvetThemeEngine {
     public static synchronized void rebuildColorTable(Context context) {
         Context appCtx = context != null ? context : ApplicationLoader.applicationContext;
         if (!VelvetConfig.isThemeOverrideActive()) {
-            overrideColors = null;
-            overrideMask = null;
+            overrideTable = null;
             return;
         }
         int count = Theme.colorsCount;
@@ -139,7 +146,7 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_chat_replyPanelLine, palette.accent);
             put(colors, mask, Theme.key_chat_replyPanelName, palette.accent);
             put(colors, mask, Theme.key_chat_messageLinkIn, palette.accent);
-            put(colors, mask, Theme.key_chat_messageLinkOut, isDark ? VelvetColorMath.blend(palette.accent, 0xFFFFFFFF, 0.45f) : palette.accent);
+            put(colors, mask, Theme.key_chat_messageLinkOut, palette.outLinkColor);
             put(colors, mask, Theme.key_chat_outBubble, palette.outBubble1);
             put(colors, mask, Theme.key_chat_outBubbleSelected, palette.outBubbleSelected);
             put(colors, mask, Theme.key_chat_outBubbleGradient1, palette.outBubble1);
@@ -165,8 +172,7 @@ public final class VelvetThemeEngine {
         }
 
         lastBuiltDark = isDark;
-        overrideColors = colors;
-        overrideMask = mask;
+        overrideTable = new OverrideTable(colors, mask);
     }
 
     private static void put(int[] colors, boolean[] mask, int key, int value) {
@@ -183,8 +189,7 @@ public final class VelvetThemeEngine {
         if (VelvetConfig.isThemeOverrideActive()) {
             rebuildColorTable(context);
         } else {
-            overrideColors = null;
-            overrideMask = null;
+            overrideTable = null;
         }
     }
 

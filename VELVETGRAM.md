@@ -29,7 +29,7 @@
 - **Автосборка APK и авто-синхронизация с Telegram**:
   - `.github/workflows/build.yml` — запускает JUnit-тесты, собирает `VelvetGram.apk` и публикует в **GitHub Releases** (можно скачать прямо с телефона!).
   - `.github/workflows/upstream-sync.yml` — ежедневно проверяет обновления `TelegramMessenger/Telegram-Android` и автоматически создаёт PR.
-  - Отдельный `applicationId` (`org.velvetgram.messenger`) — ставится **рядом** с официальным Telegram и exteraGram.
+  - Отдельный `applicationId` (`org.velvetgram.messenger`, для standalone-APK — `org.velvetgram.messenger.web`) — ставится **рядом** с официальным Telegram и exteraGram.
 
 ## Настройка личного `API_ID` и `API_HASH`
 
@@ -51,6 +51,7 @@
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 
 # Быстрые JUnit-тесты модуля дизайна
 java -cp gradle\wrapper\gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :TMessagesProj:testDebugUnitTest

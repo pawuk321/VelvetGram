@@ -2747,11 +2747,16 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
     }
 
+    // VelvetGram start
+    @Override
+    public void onDraw(Canvas c) {
+        syncVelvetCardRadius();
+        super.onDraw(c);
+    }
+    // VelvetGram end
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        // VelvetGram start
-        syncVelvetCardRadius();
-        // VelvetGram end
         if (itemsEnterAnimator != null) {
             itemsEnterAnimator.dispatchDraw();
         }
@@ -3535,6 +3540,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     // VelvetGram start
     private boolean velvetDynamicCardRadius;
     private int velvetAppliedCardRadiusPx = -1;
+    private boolean velvetPendingBitmapReinstall;
 
     private void syncVelvetCardRadius() {
         if (!velvetDynamicCardRadius || drawSectionBackground == null) {
@@ -3544,20 +3550,28 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (velvetAppliedCardRadiusPx != desired) {
             velvetAppliedCardRadiusPx = desired;
             this.sectionRadius = desired;
-            this.sectionRadiusTop = new float[] {
-                desired, desired,
-                desired, desired,
-                0, 0,
-                0, 0
-            };
-            this.sectionRadiusBottom = new float[] {
-                0, 0,
-                0, 0,
-                desired, desired,
-                desired, desired
-            };
-            installSectionsDecoration();
-            invalidateItemDecorations();
+            if (this.sectionRadiusTop != null && this.sectionRadiusTop.length == 8) {
+                this.sectionRadiusTop[0] = desired;
+                this.sectionRadiusTop[1] = desired;
+                this.sectionRadiusTop[2] = desired;
+                this.sectionRadiusTop[3] = desired;
+            }
+            if (this.sectionRadiusBottom != null && this.sectionRadiusBottom.length == 8) {
+                this.sectionRadiusBottom[4] = desired;
+                this.sectionRadiusBottom[5] = desired;
+                this.sectionRadiusBottom[6] = desired;
+                this.sectionRadiusBottom[7] = desired;
+            }
+            if (bitmapSectionsItemDecoration != null && !velvetPendingBitmapReinstall) {
+                velvetPendingBitmapReinstall = true;
+                post(() -> {
+                    velvetPendingBitmapReinstall = false;
+                    if (velvetDynamicCardRadius && bitmapSectionsItemDecoration != null) {
+                        installSectionsDecoration();
+                        invalidateItemDecorations();
+                    }
+                });
+            }
         }
     }
     // VelvetGram end
@@ -3914,7 +3928,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
+        // VelvetGram start
+        int sectionColor = (org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && Theme.isCurrentThemeDark())
+                ? org.telegram.messenger.velvet.VelvetColorMath.COLOR_AMOLED_SURFACE
+                : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        sectionBackgroundPaint.setColor(multAlpha(sectionColor, alpha));
+        // VelvetGram end
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
@@ -4073,7 +4092,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 canvas.save();
                 canvas.translate(-child.getX(), -child.getY());
                 canvas.clipPath(clipPath);
-                paint.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), paint.getAlpha()));
+                // VelvetGram start
+                paint.setColor(ColorUtils.setAlphaComponent(getSectionColorForDecoration(), paint.getAlpha()));
+                // VelvetGram end
                 canvas.drawRect(rect, paint);
                 canvas.restore();
             }

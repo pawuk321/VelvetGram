@@ -3,6 +3,7 @@ package org.telegram.ui.velvet;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -52,9 +53,9 @@ public class VelvetPreviewView extends View {
     private final RectF fabRect = new RectF();
     private final Path sendArrowPath = new Path();
 
-    private final String previewIncoming;
-    private final String previewOutgoing;
-    private final String previewHint;
+    private String previewIncoming = "";
+    private String previewOutgoing = "";
+    private String previewHint = "";
 
     private CharSequence ellipsizedIncoming = "";
     private CharSequence ellipsizedOutgoing = "";
@@ -92,11 +93,39 @@ public class VelvetPreviewView extends View {
         avatarLetterPaint.setTextAlign(Paint.Align.CENTER);
         avatarLetterPaint.setTypeface(Typeface.DEFAULT_BOLD);
 
-        previewIncoming = nonNull(LocaleController.getString(R.string.VelvetPreviewIncoming));
-        previewOutgoing = nonNull(LocaleController.getString(R.string.VelvetPreviewOutgoing));
-        previewHint = nonNull(LocaleController.getString(R.string.VelvetPreviewTapHint));
+        refreshLocalizedStrings();
 
         setOnClickListener(v -> VelvetAnimationEngine.animateSendBounce(this, null));
+    }
+
+    private void refreshLocalizedStrings() {
+        String incoming = nonNull(LocaleController.getString(R.string.VelvetPreviewIncoming));
+        String outgoing = nonNull(LocaleController.getString(R.string.VelvetPreviewOutgoing));
+        String hint = nonNull(LocaleController.getString(R.string.VelvetPreviewTapHint));
+        if (!incoming.equals(previewIncoming)
+                || !outgoing.equals(previewOutgoing)
+                || !hint.equals(previewHint)) {
+            previewIncoming = incoming;
+            previewOutgoing = outgoing;
+            previewHint = hint;
+            cachedLayoutW = -1;
+            cachedLayoutH = -1;
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        refreshLocalizedStrings();
+    }
+
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        refreshLocalizedStrings();
+        cachedLayoutW = -1;
+        cachedLayoutH = -1;
+        invalidate();
     }
 
     private static String nonNull(String value) {
@@ -128,7 +157,7 @@ public class VelvetPreviewView extends View {
         int padTop = dp(12);
         int padBottom = dp(6);
         cardRect.set(padX, padTop, Math.max(padX, w - padX), Math.max(padTop, h - padBottom));
-        float cardRadius = dp(VelvetConfig.cardRadiusDp);
+        float cardRadius = Math.min(Math.min(cardRect.width(), cardRect.height()) / 2f, dp(VelvetConfig.cardRadiusDp));
 
         // Card background
         int cardBg;
@@ -321,25 +350,27 @@ public class VelvetPreviewView extends View {
         canvas.drawPath(sendArrowPath, avatarLetterPaint);
 
         // Input pill
-        float inputRad = Math.min(fabSize / 2f, dp(VelvetConfig.inputBarRadiusDp));
-        int inputAlpha = VelvetConfig.frostedBlurEnabled
-                ? Math.round(145 + 75 * VelvetRadiusHelper.getBlurIntensityFraction())
-                : 235;
-        int inputBase = amoled ? 0xFF101018 : (isDark ? 0xFF212334 : 0xFFFFFFFF);
-        inputPaint.setColor(VelvetColorMath.withAlpha(inputBase, inputAlpha));
-        canvas.drawRoundRect(inputRect, inputRad, inputRad, inputPaint);
-        canvas.drawRoundRect(inputRect, inputRad, inputRad, rimPaint);
+        if (inputRect.width() > 0f) {
+            float inputRad = Math.min(Math.min(inputRect.width(), fabSize) / 2f, dp(VelvetConfig.inputBarRadiusDp));
+            int inputAlpha = VelvetConfig.frostedBlurEnabled
+                    ? Math.round(145 + 75 * VelvetRadiusHelper.getBlurIntensityFraction())
+                    : 235;
+            int inputBase = amoled ? 0xFF101018 : (isDark ? 0xFF212334 : 0xFFFFFFFF);
+            inputPaint.setColor(VelvetColorMath.withAlpha(inputBase, inputAlpha));
+            canvas.drawRoundRect(inputRect, inputRad, inputRad, inputPaint);
+            canvas.drawRoundRect(inputRect, inputRad, inputRad, rimPaint);
 
-        subTextPaint.setColor(isDark ? 0x99E2E6F5 : 0x88333A52);
-        if (ellipsizedHint.length() > 0) {
-            canvas.drawText(
-                    ellipsizedHint,
-                    0,
-                    ellipsizedHint.length(),
-                    inputRect.left + hintPadX,
-                    inputRect.centerY() - (subTextPaint.descent() + subTextPaint.ascent()) / 2f,
-                    subTextPaint
-            );
+            subTextPaint.setColor(isDark ? 0x99E2E6F5 : 0x88333A52);
+            if (ellipsizedHint.length() > 0) {
+                canvas.drawText(
+                        ellipsizedHint,
+                        0,
+                        ellipsizedHint.length(),
+                        inputRect.left + hintPadX,
+                        inputRect.centerY() - (subTextPaint.descent() + subTextPaint.ascent()) / 2f,
+                        subTextPaint
+                );
+            }
         }
     }
 }

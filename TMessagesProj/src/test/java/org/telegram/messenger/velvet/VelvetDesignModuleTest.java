@@ -323,4 +323,29 @@ public class VelvetDesignModuleTest {
         assertEquals(24, VelvetRadiusHelper.computeProportionalAvatarRadius(14, 48));
         assertEquals(0, VelvetRadiusHelper.computeProportionalAvatarRadius(0, 48));
     }
+
+    @Test
+    public void colorMath_outgoingLinkColorMaintainsContrastOnAllSwatchesAndExtremes() {
+        boolean[][] modes = new boolean[][] {
+                { false, false }, // Light
+                { true, false },  // Dark
+                { true, true }    // Pure AMOLED
+        };
+        int[] accents = new int[VelvetConfig.ACCENT_SWATCHES.length + 3];
+        System.arraycopy(VelvetConfig.ACCENT_SWATCHES, 0, accents, 0, VelvetConfig.ACCENT_SWATCHES.length);
+        accents[VelvetConfig.ACCENT_SWATCHES.length] = 0xFFFFFFFF;
+        accents[VelvetConfig.ACCENT_SWATCHES.length + 1] = 0xFF000000;
+        accents[VelvetConfig.ACCENT_SWATCHES.length + 2] = 0xFFFDE047;
+
+        for (int accent : accents) {
+            for (boolean[] mode : modes) {
+                VelvetColorMath.VelvetPalette p = VelvetColorMath.computePalette(accent, mode[0], mode[1]);
+                double linkContrast = VelvetColorMath.contrastRatio(p.outLinkColor, p.outBubble1);
+                assertTrue("Low outLinkColor contrast for " + VelvetColorMath.toHexString(accent)
+                        + " (dark=" + mode[0] + ", amoled=" + mode[1] + "): " + linkContrast,
+                        linkContrast >= 4.2);
+                assertEquals(0xFF, VelvetColorMath.alpha(p.outLinkColor));
+            }
+        }
+    }
 }
