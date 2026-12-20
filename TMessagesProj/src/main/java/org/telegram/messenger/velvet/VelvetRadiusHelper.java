@@ -129,4 +129,35 @@ public final class VelvetRadiusHelper {
         int adjustedAlpha = VelvetConfig.clamp(Math.round(baseAlpha * scale), 32, 248);
         return VelvetColorMath.withAlpha(baseColor, adjustedAlpha);
     }
+
+    /**
+     * Pure-Java width calculation for preview chat bubbles so measured text fits with symmetric
+     * horizontal padding while never overflowing {@code maxWidthPx} on narrow screens or long locales.
+     */
+    public static float computeClampedBubbleWidth(
+            float measuredTextPx,
+            float horizontalPaddingPx,
+            float minWidthPx,
+            float maxWidthPx) {
+        if (!Float.isFinite(maxWidthPx) || maxWidthPx <= 0f) {
+            return 0f;
+        }
+        float safeText = (!Float.isFinite(measuredTextPx) || measuredTextPx < 0f) ? 0f : measuredTextPx;
+        float safePadding = (!Float.isFinite(horizontalPaddingPx) || horizontalPaddingPx < 0f) ? 0f : horizontalPaddingPx;
+        float safeMin = (!Float.isFinite(minWidthPx) || minWidthPx < 0f) ? 0f : minWidthPx;
+        float clampedMin = Math.min(safeMin, maxWidthPx);
+        float desired = (float) Math.ceil(safeText) + safePadding * 2f;
+        return Math.max(clampedMin, Math.min(desired, maxWidthPx));
+    }
+
+    /**
+     * Computes inner text width inside a rounded container after subtracting symmetric horizontal padding.
+     */
+    public static float computeAvailableTextWidth(float containerWidthPx, float horizontalPaddingPx) {
+        if (!Float.isFinite(containerWidthPx) || containerWidthPx <= 0f) {
+            return 0f;
+        }
+        float safePadding = (!Float.isFinite(horizontalPaddingPx) || horizontalPaddingPx < 0f) ? 0f : horizontalPaddingPx;
+        return Math.max(0f, containerWidthPx - safePadding * 2f);
+    }
 }

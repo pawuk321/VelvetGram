@@ -280,4 +280,47 @@ public class VelvetDesignModuleTest {
         assertEquals(0xFF123456, VelvetRadiusHelper.adjustGlassBackgroundAlpha(0xFF123456));
         assertEquals(0x00123456, VelvetRadiusHelper.adjustGlassBackgroundAlpha(0x00123456));
     }
+
+    @Test
+    public void radiusHelper_clampedBubbleWidthAndAvailableTextWidth_neverOverflow() {
+        // Fits naturally when measured text + 2*padding is between min and max
+        assertEquals(186f, VelvetRadiusHelper.computeClampedBubbleWidth(159.2f, 13f, 96f, 260f), 1e-4f);
+
+        // Short / empty text respects minWidthPx
+        assertEquals(96f, VelvetRadiusHelper.computeClampedBubbleWidth(12f, 13f, 96f, 260f), 1e-4f);
+        assertEquals(96f, VelvetRadiusHelper.computeClampedBubbleWidth(0f, 13f, 96f, 260f), 1e-4f);
+
+        // Long text (e.g. Russian preview outgoing bubble) clamps strictly to maxWidthPx
+        assertEquals(260f, VelvetRadiusHelper.computeClampedBubbleWidth(310f, 13f, 96f, 260f), 1e-4f);
+
+        // Ultra-narrow viewport where minWidthPx > maxWidthPx clamps to maxWidthPx
+        assertEquals(64f, VelvetRadiusHelper.computeClampedBubbleWidth(200f, 13f, 96f, 64f), 1e-4f);
+
+        // Non-finite and negative edge inputs never produce NaN/negative widths
+        assertEquals(0f, VelvetRadiusHelper.computeClampedBubbleWidth(100f, 13f, 96f, 0f), 1e-4f);
+        assertEquals(0f, VelvetRadiusHelper.computeClampedBubbleWidth(100f, 13f, 96f, -50f), 1e-4f);
+        assertEquals(0f, VelvetRadiusHelper.computeClampedBubbleWidth(100f, 13f, 96f, Float.NaN), 1e-4f);
+        assertEquals(96f, VelvetRadiusHelper.computeClampedBubbleWidth(Float.NaN, -5f, 96f, 260f), 1e-4f);
+        assertEquals(96f, VelvetRadiusHelper.computeClampedBubbleWidth(-20f, Float.POSITIVE_INFINITY, 96f, 260f), 1e-4f);
+
+        // Available inner text width inside bubbles & input pill
+        assertEquals(234f, VelvetRadiusHelper.computeAvailableTextWidth(260f, 13f), 1e-4f);
+        assertEquals(0f, VelvetRadiusHelper.computeAvailableTextWidth(20f, 14f), 1e-4f);
+        assertEquals(0f, VelvetRadiusHelper.computeAvailableTextWidth(-10f, 14f), 1e-4f);
+        assertEquals(0f, VelvetRadiusHelper.computeAvailableTextWidth(Float.NaN, 14f), 1e-4f);
+        assertEquals(120f, VelvetRadiusHelper.computeAvailableTextWidth(120f, -5f), 1e-4f);
+    }
+
+    @Test
+    public void radiusHelper_preservesSpecialDialogBaseRadii() {
+        // Community avatar base radius dp(12) -> 36px at 3x density
+        assertEquals(36, VelvetRadiusHelper.computeProportionalAvatarRadius(VelvetConfig.MAX_AVATAR_RADIUS_DP, 36));
+        assertEquals(18, VelvetRadiusHelper.computeProportionalAvatarRadius(14, 36));
+        assertEquals(0, VelvetRadiusHelper.computeProportionalAvatarRadius(0, 36));
+
+        // Forum / Saved Messages-as-chats base radius dp(16) -> 48px at 3x density
+        assertEquals(48, VelvetRadiusHelper.computeProportionalAvatarRadius(VelvetConfig.MAX_AVATAR_RADIUS_DP, 48));
+        assertEquals(24, VelvetRadiusHelper.computeProportionalAvatarRadius(14, 48));
+        assertEquals(0, VelvetRadiusHelper.computeProportionalAvatarRadius(0, 48));
+    }
 }

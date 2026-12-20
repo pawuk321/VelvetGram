@@ -10,6 +10,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -38,8 +40,8 @@ public class VelvetPreviewView extends View {
     private final Paint outBubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint inputPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fabPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint subTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint subTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint avatarLetterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final RectF cardRect = new RectF();
@@ -50,9 +52,15 @@ public class VelvetPreviewView extends View {
     private final RectF fabRect = new RectF();
     private final Path sendArrowPath = new Path();
 
-    private String previewIncoming;
-    private String previewOutgoing;
-    private String previewHint;
+    private final String previewIncoming;
+    private final String previewOutgoing;
+    private final String previewHint;
+
+    private CharSequence ellipsizedIncoming = "";
+    private CharSequence ellipsizedOutgoing = "";
+    private CharSequence ellipsizedHint = "";
+    private int cachedLayoutW = -1;
+    private int cachedLayoutH = -1;
 
     private int cachedW = -1;
     private int cachedH = -1;
@@ -84,11 +92,15 @@ public class VelvetPreviewView extends View {
         avatarLetterPaint.setTextAlign(Paint.Align.CENTER);
         avatarLetterPaint.setTypeface(Typeface.DEFAULT_BOLD);
 
-        previewIncoming = LocaleController.getString(R.string.VelvetPreviewIncoming);
-        previewOutgoing = LocaleController.getString(R.string.VelvetPreviewOutgoing);
-        previewHint = LocaleController.getString(R.string.VelvetPreviewTapHint);
+        previewIncoming = nonNull(LocaleController.getString(R.string.VelvetPreviewIncoming));
+        previewOutgoing = nonNull(LocaleController.getString(R.string.VelvetPreviewOutgoing));
+        previewHint = nonNull(LocaleController.getString(R.string.VelvetPreviewTapHint));
 
         setOnClickListener(v -> VelvetAnimationEngine.animateSendBounce(this, null));
+    }
+
+    private static String nonNull(String value) {
+        return value != null ? value : "";
     }
 
     @Override
@@ -112,9 +124,10 @@ public class VelvetPreviewView extends View {
                 : Theme.getColor(Theme.key_chats_actionBackground);
         VelvetColorMath.VelvetPalette palette = VelvetColorMath.computePalette(effectiveAccent, isDark, amoled);
 
-        int padX = dp(16);
-        int padY = dp(12);
-        cardRect.set(padX, padY, w - padX, h - padY);
+        int padX = dp(12);
+        int padTop = dp(12);
+        int padBottom = dp(6);
+        cardRect.set(padX, padTop, Math.max(padX, w - padX), Math.max(padTop, h - padBottom));
         float cardRadius = dp(VelvetConfig.cardRadiusDp);
 
         // Card background
@@ -129,6 +142,57 @@ public class VelvetPreviewView extends View {
         cardPaint.setColor(cardBg);
         canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardPaint);
 
+        // Precompute geometry & ellipsized strings when dimensions change (zero per-frame allocations)
+        float cardInnerPad = dp(14);
+        float bubbleTextPadX = dp(13);
+        float hintPadX = dp(14);
+        float avatarSize = dp(40);
+        float fabSize = dp(40);
+        if (cachedLayoutW != w || cachedLayoutH != h) {
+            cachedLayoutW = w;
+            cachedLayoutH = h;
+
+            float avatarLeft = cardRect.left + cardInnerPad;
+            float avatarTop = cardRect.top + cardInnerPad;
+            avatarRect.set(avatarLeft, avatarTop, avatarLeft + avatarSize, avatarTop + avatarSize);
+
+            float inLeft = avatarRect.right + dp(10);
+            float inTop = avatarTop;
+            float inHeight = dp(38);
+            float inMaxWidth = Math.max(0f, cardRect.right - cardInnerPad - inLeft);
+            float inWidth = VelvetRadiusHelper.computeClampedBubbleWidth(
+                    textPaint.measureText(previewIncoming),
+                    bubbleTextPadX,
+                    dp(96),
+                    inMaxWidth
+            );
+            inBubbleRect.set(inLeft, inTop, inLeft + inWidth, inTop + inHeight);
+            float inTextAvail = VelvetRadiusHelper.computeAvailableTextWidth(inBubbleRect.width(), bubbleTextPadX);
+            ellipsizedIncoming = TextUtils.ellipsize(previewIncoming, textPaint, inTextAvail, TextUtils.TruncateAt.END);
+
+            float outHeight = dp(40);
+            float outRight = cardRect.right - cardInnerPad;
+            float outTop = inBubbleRect.bottom + dp(10);
+            float outMaxWidth = Math.max(0f, cardRect.width() - cardInnerPad * 2f - dp(24));
+            float outWidth = VelvetRadiusHelper.computeClampedBubbleWidth(
+                    textPaint.measureText(previewOutgoing),
+                    bubbleTextPadX,
+                    dp(96),
+                    outMaxWidth
+            );
+            outBubbleRect.set(outRight - outWidth, outTop, outRight, outTop + outHeight);
+            float outTextAvail = VelvetRadiusHelper.computeAvailableTextWidth(outBubbleRect.width(), bubbleTextPadX);
+            ellipsizedOutgoing = TextUtils.ellipsize(previewOutgoing, textPaint, outTextAvail, TextUtils.TruncateAt.END);
+
+            float bottomY = cardRect.bottom - cardInnerPad;
+            fabRect.set(cardRect.right - cardInnerPad - fabSize, bottomY - fabSize, cardRect.right - cardInnerPad, bottomY);
+            float inputTop = bottomY - fabSize;
+            float inputRight = Math.max(cardRect.left + cardInnerPad, fabRect.left - dp(10));
+            inputRect.set(cardRect.left + cardInnerPad, inputTop, inputRight, bottomY);
+            float hintAvail = VelvetRadiusHelper.computeAvailableTextWidth(inputRect.width(), hintPadX);
+            ellipsizedHint = TextUtils.ellipsize(previewHint, subTextPaint, hintAvail, TextUtils.TruncateAt.END);
+        }
+
         // Soft velvet ambient aura glow inside the card
         boolean needShaders = cachedW != w || cachedH != h
                 || cachedAccent != palette.accent
@@ -138,24 +202,7 @@ public class VelvetPreviewView extends View {
                 || cachedBlur != VelvetConfig.frostedBlurEnabled
                 || cachedBlurIntensity != VelvetConfig.blurIntensity;
 
-        // Precompute geometry rectangles before shader rebuild
-        float avatarSize = dp(40);
-        float avatarLeft = cardRect.left + dp(14);
-        float avatarTop = cardRect.top + dp(14);
-        avatarRect.set(avatarLeft, avatarTop, avatarLeft + avatarSize, avatarTop + avatarSize);
-
         float bubbleRad = dp(VelvetConfig.bubbleRadiusDp);
-        float inLeft = avatarRect.right + dp(10);
-        float inTop = avatarTop;
-        float inWidth = Math.min(cardRect.width() * 0.56f, dp(195));
-        float inHeight = dp(38);
-        inBubbleRect.set(inLeft, inTop, inLeft + inWidth, inTop + inHeight);
-
-        float outWidth = Math.min(cardRect.width() * 0.62f, dp(212));
-        float outHeight = dp(40);
-        float outRight = cardRect.right - dp(14);
-        float outTop = inBubbleRect.bottom + dp(10);
-        outBubbleRect.set(outRight - outWidth, outTop, outRight, outTop + outHeight);
 
         if (needShaders) {
             cachedW = w;
@@ -221,33 +268,40 @@ public class VelvetPreviewView extends View {
         canvas.drawText("VG", avatarRect.centerX(), textBaseline, avatarLetterPaint);
 
         // Incoming bubble (live bubbleRadiusDp)
+        float inBubbleRad = Math.min(inBubbleRect.height() / 2f, bubbleRad);
         inBubblePaint.setColor(amoled ? VelvetColorMath.COLOR_AMOLED_IN_BUBBLE : (isDark ? 0xFF222433 : 0xFFFFFFFF));
-        canvas.drawRoundRect(inBubbleRect, bubbleRad, bubbleRad, inBubblePaint);
+        canvas.drawRoundRect(inBubbleRect, inBubbleRad, inBubbleRad, inBubblePaint);
 
         textPaint.setColor(isDark ? 0xFFF2F3F8 : 0xFF181924);
-        canvas.drawText(
-                previewIncoming,
-                inBubbleRect.left + dp(13),
-                inBubbleRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f,
-                textPaint
-        );
+        if (ellipsizedIncoming.length() > 0) {
+            canvas.drawText(
+                    ellipsizedIncoming,
+                    0,
+                    ellipsizedIncoming.length(),
+                    inBubbleRect.left + bubbleTextPadX,
+                    inBubbleRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f,
+                    textPaint
+            );
+        }
 
         // Outgoing bubble with live accent gradient (live bubbleRadiusDp)
+        float outBubbleRad = Math.min(outBubbleRect.height() / 2f, bubbleRad);
         outBubblePaint.setShader(cachedOutGradient);
-        canvas.drawRoundRect(outBubbleRect, bubbleRad, bubbleRad, outBubblePaint);
+        canvas.drawRoundRect(outBubbleRect, outBubbleRad, outBubbleRad, outBubblePaint);
 
         textPaint.setColor(palette.outTextColor);
-        canvas.drawText(
-                previewOutgoing,
-                outBubbleRect.left + dp(13),
-                outBubbleRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f,
-                textPaint
-        );
+        if (ellipsizedOutgoing.length() > 0) {
+            canvas.drawText(
+                    ellipsizedOutgoing,
+                    0,
+                    ellipsizedOutgoing.length(),
+                    outBubbleRect.left + bubbleTextPadX,
+                    outBubbleRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f,
+                    textPaint
+            );
+        }
 
         // Bottom row: Glass Input Island (live inputBarRadiusDp) + Mini FAB (live fabRadiusDp)
-        float fabSize = dp(40);
-        float bottomY = cardRect.bottom - dp(14);
-        fabRect.set(cardRect.right - dp(14) - fabSize, bottomY - fabSize, cardRect.right - dp(14), bottomY);
         float fabRad = VelvetRadiusHelper.isFabCircular()
                 ? fabSize / 2f
                 : Math.min(fabSize / 2f, dp(VelvetConfig.fabRadiusDp) * (fabSize / dp(48)));
@@ -267,8 +321,6 @@ public class VelvetPreviewView extends View {
         canvas.drawPath(sendArrowPath, avatarLetterPaint);
 
         // Input pill
-        float inputTop = bottomY - fabSize;
-        inputRect.set(cardRect.left + dp(14), inputTop, fabRect.left - dp(10), bottomY);
         float inputRad = Math.min(fabSize / 2f, dp(VelvetConfig.inputBarRadiusDp));
         int inputAlpha = VelvetConfig.frostedBlurEnabled
                 ? Math.round(145 + 75 * VelvetRadiusHelper.getBlurIntensityFraction())
@@ -279,11 +331,15 @@ public class VelvetPreviewView extends View {
         canvas.drawRoundRect(inputRect, inputRad, inputRad, rimPaint);
 
         subTextPaint.setColor(isDark ? 0x99E2E6F5 : 0x88333A52);
-        canvas.drawText(
-                previewHint,
-                inputRect.left + dp(14),
-                inputRect.centerY() - (subTextPaint.descent() + subTextPaint.ascent()) / 2f,
-                subTextPaint
-        );
+        if (ellipsizedHint.length() > 0) {
+            canvas.drawText(
+                    ellipsizedHint,
+                    0,
+                    ellipsizedHint.length(),
+                    inputRect.left + hintPadX,
+                    inputRect.centerY() - (subTextPaint.descent() + subTextPaint.ascent()) / 2f,
+                    subTextPaint
+            );
+        }
     }
 }

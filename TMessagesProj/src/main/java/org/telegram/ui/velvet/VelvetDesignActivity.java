@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
@@ -13,6 +14,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -468,11 +470,13 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             switch (viewType) {
                 case VIEW_TYPE_PREVIEW:
                     previewView = new VelvetPreviewView(mContext);
+                    previewView.setTag(RecyclerListView.TAG_NOT_SECTION);
                     previewView.setBackgroundColor(Color.TRANSPARENT);
                     view = previewView;
                     break;
                 case VIEW_TYPE_PRESETS:
                     view = new PresetsStripView(mContext);
+                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
                 case VIEW_TYPE_HEADER:
                     view = new HeaderCell(mContext);
@@ -755,7 +759,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             setHorizontalScrollBarEnabled(false);
             row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(dp(14), dp(8), dp(14), dp(14));
+            row.setPadding(dp(12), dp(6), dp(12), dp(4));
             addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
             refresh();
         }
@@ -798,6 +802,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                     bg.setColor(activeAccent);
                 } else {
                     bg.setColor(VelvetColorMath.withAlpha(activeAccent, Theme.isCurrentThemeDark() ? 0x26 : 0x16));
+                    bg.setStroke(dp(1), VelvetColorMath.withAlpha(activeAccent, Theme.isCurrentThemeDark() ? 0x44 : 0x26));
                 }
                 chip.setBackground(bg);
 
@@ -976,6 +981,13 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         }
     }
 
+    private static final ViewOutlineProvider APP_ICON_OUTLINE_PROVIDER = new ViewOutlineProvider() {
+        @Override
+        public void getOutline(View view, Outline outline) {
+            outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(12));
+        }
+    };
+
     /**
      * Built-in launcher icon switcher (works locally without requiring Telegram Premium).
      */
@@ -1018,6 +1030,8 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
 
                 FrameLayout iconFrame = new FrameLayout(getContext());
                 iconFrame.setBackgroundResource(icon.background);
+                iconFrame.setOutlineProvider(APP_ICON_OUTLINE_PROVIDER);
+                iconFrame.setClipToOutline(true);
                 ImageView fg = new ImageView(getContext());
                 fg.setImageResource(icon.foreground);
                 fg.setScaleType(ImageView.ScaleType.CENTER_CROP);

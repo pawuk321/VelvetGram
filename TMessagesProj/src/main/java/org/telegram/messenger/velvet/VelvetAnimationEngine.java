@@ -8,6 +8,8 @@ import androidx.dynamicanimation.animation.DynamicAnimation;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
+import org.telegram.messenger.R;
+
 /**
  * Hardware-accelerated 120fps spring animation engine for VelvetGram.
  *
@@ -18,7 +20,6 @@ import androidx.dynamicanimation.animation.SpringForce;
 public final class VelvetAnimationEngine {
 
     private static final long TYPING_PULSE_MIN_INTERVAL_MS = 90L;
-    private static final int SPRING_TAG_KEY = 0x56454C56; // "VELV" unique view tag key
     private static final int SLOT_SCALE_X = 0;
     private static final int SLOT_SCALE_Y = 1;
     private static final int SLOT_TRANSLATION_Y = 2;
@@ -230,17 +231,17 @@ public final class VelvetAnimationEngine {
     }
 
     private static SpringAnimation[] getOrCreateSlots(View view) {
-        Object tag = view.getTag(SPRING_TAG_KEY);
+        Object tag = view.getTag(R.id.velvet_spring_slots);
         if (tag instanceof SpringAnimation[]) {
             return (SpringAnimation[]) tag;
         }
         SpringAnimation[] slots = new SpringAnimation[SLOT_COUNT];
-        view.setTag(SPRING_TAG_KEY, slots);
+        view.setTag(R.id.velvet_spring_slots, slots);
         return slots;
     }
 
     private static void cancelSpring(View view, int slot) {
-        Object tag = view.getTag(SPRING_TAG_KEY);
+        Object tag = view.getTag(R.id.velvet_spring_slots);
         if (tag instanceof SpringAnimation[]) {
             SpringAnimation[] slots = (SpringAnimation[]) tag;
             if (slot >= 0 && slot < slots.length && slots[slot] != null) {

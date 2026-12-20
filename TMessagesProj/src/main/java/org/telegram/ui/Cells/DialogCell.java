@@ -625,6 +625,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private StaticLayout buttonLayout;
     // VelvetGram start
     private int velvetAvatarRevision = -1;
+    private int velvetBaseAvatarRadius;
     // VelvetGram end
 
     private Stack<SpoilerEffect> spoilersPool = new Stack<>();
@@ -760,7 +761,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         drawMonoforumAvatar = false;
         drawCommunityAvatar = false;
         // VelvetGram start
-        avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(dp(26)));
+        velvetBaseAvatarRadius = dp(26);
+        velvetAvatarRevision = org.telegram.messenger.velvet.VelvetConfig.configRevision;
+        avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(velvetBaseAvatarRadius));
         // VelvetGram end
         for (int i = 0; i < thumbImage.length; ++i) {
             thumbImage[i] = new ImageReceiver(this);
@@ -3332,7 +3335,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawMonoforumAvatar = false;
             drawCommunityAvatar = false;
             // VelvetGram start
-            avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(dp(26)));
+            velvetBaseAvatarRadius = dp(26);
+            velvetAvatarRevision = org.telegram.messenger.velvet.VelvetConfig.configRevision;
+            avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(velvetBaseAvatarRadius));
             // VelvetGram end
             drawUnmute = false;
         } else {
@@ -3789,6 +3794,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
 
             // VelvetGram start
+            velvetBaseAvatarRadius = avatarRadius;
+            velvetAvatarRevision = org.telegram.messenger.velvet.VelvetConfig.configRevision;
             avatarImage.setRoundRadius(drawMonoforumAvatar
                     ? avatarRadius
                     : org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(avatarRadius));
@@ -4825,9 +4832,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             // VelvetGram start
             if (velvetAvatarRevision != org.telegram.messenger.velvet.VelvetConfig.configRevision) {
                 velvetAvatarRevision = org.telegram.messenger.velvet.VelvetConfig.configRevision;
-                if (!drawMonoforumAvatar) {
-                    int baseRad = drawCommunityAvatar ? dp(24) : dp(isDialogCell ? 28 : 26);
-                    avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(baseRad));
+                if (!drawMonoforumAvatar && velvetBaseAvatarRadius > 0) {
+                    avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(velvetBaseAvatarRadius));
                 }
             }
             // VelvetGram end
