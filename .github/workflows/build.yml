@@ -3,8 +3,14 @@ name: Build VelvetGram APK
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'VELVETGRAM.md'
+      - '.github/workflows/upstream-sync.yml'
   pull_request:
     branches: [ main, master ]
+    paths-ignore:
+      - 'VELVETGRAM.md'
+      - '.github/workflows/upstream-sync.yml'
   workflow_dispatch:
     inputs:
       abi:

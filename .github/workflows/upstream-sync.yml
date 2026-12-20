@@ -19,44 +19,54 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fetch DrKLO/Telegram upstream master
+      - name: Fetch official Telegram-Android upstream master
         id: fetch
         run: |
           git config user.name "VelvetGram Sync Bot"
           git config user.email "velvetgram-bot@users.noreply.github.com"
-          git remote add upstream https://github.com/DrKLO/Telegram.git || git remote set-url upstream https://github.com/DrKLO/Telegram.git
-          git fetch upstream master
+          git remote add upstream https://github.com/TelegramMessenger/Telegram-Android.git || git remote set-url upstream https://github.com/TelegramMessenger/Telegram-Android.git
+
+          BASE_SHA=$(tr -d '[:space:]' < .velvet-upstream-sha)
+          git fetch --depth=50 upstream master
+          git fetch --depth=1 upstream "$BASE_SHA" || git fetch upstream master
 
           UPSTREAM_SHA=$(git rev-parse upstream/master)
           UPSTREAM_SHORT=$(git rev-parse --short upstream/master)
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
           echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
           echo "upstream_short=$UPSTREAM_SHORT" >> "$GITHUB_OUTPUT"
 
-          if git merge-base --is-ancestor "$UPSTREAM_SHA" HEAD; then
+          if [ "$BASE_SHA" = "$UPSTREAM_SHA" ]; then
             echo "has_updates=false" >> "$GITHUB_OUTPUT"
-            echo "VelvetGram is already up to date with DrKLO/Telegram ($UPSTREAM_SHORT)."
+            echo "VelvetGram is already up to date with Telegram-Android ($UPSTREAM_SHORT)."
           else
             echo "has_updates=true" >> "$GITHUB_OUTPUT"
-            echo "New upstream Telegram commits detected ($UPSTREAM_SHORT)!"
+            echo "New upstream Telegram-Android commit detected: $BASE_SHA -> $UPSTREAM_SHA"
           fi
 
-      - name: Create or update upstream sync branch
+      - name: Apply upstream delta to sync branch
         if: steps.fetch.outputs.has_updates == 'true'
         id: merge
         run: |
+          BASE_SHA="${{ steps.fetch.outputs.base_sha }}"
+          UPSTREAM_SHA="${{ steps.fetch.outputs.upstream_sha }}"
           BRANCH="upstream-sync/telegram-${{ steps.fetch.outputs.upstream_short }}"
           git checkout -B "$BRANCH"
-          if git merge --no-edit upstream/master; then
-            echo "clean_merge=true" >> "$GITHUB_OUTPUT"
+
+          git diff --binary "$BASE_SHA" "$UPSTREAM_SHA" > /tmp/upstream.patch
+          if git apply --3way /tmp/upstream.patch; then
+            echo "$UPSTREAM_SHA" > .velvet-upstream-sha
+            git add -A
+            git commit -m "chore(upstream): sync Telegram-Android to ${{ steps.fetch.outputs.upstream_short }}"
             git push --force origin "$BRANCH"
+            echo "clean_merge=true" >> "$GITHUB_OUTPUT"
           else
             echo "clean_merge=false" >> "$GITHUB_OUTPUT"
-            git merge --abort
-            echo "Merge had conflicts — manual resolution required."
+            echo "Upstream patch had conflicts — manual resolution required."
           fi
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
-      - name: Open Pull Request for clean upstream merge
+      - name: Open Pull Request for clean upstream sync
         if: steps.fetch.outputs.has_updates == 'true' && steps.merge.outputs.clean_merge == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,7 +76,7 @@ jobs:
           if [ -z "$EXISTING" ]; then
             gh pr create \
               --title "chore(upstream): sync official Telegram (${{ steps.fetch.outputs.upstream_short }})" \
-              --body "Automated clean merge from \`DrKLO/Telegram@master\` (\`${{ steps.fetch.outputs.upstream_sha }}\`). CI will run VelvetGram unit tests and build an APK automatically." \
+              --body "Automated delta sync from \`TelegramMessenger/Telegram-Android@master\` (\`${{ steps.fetch.outputs.base_sha }}\` -> \`${{ steps.fetch.outputs.upstream_sha }}\`). CI will run VelvetGram unit tests and build an APK automatically." \
               --head "$BRANCH" \
               --base master
           fi
