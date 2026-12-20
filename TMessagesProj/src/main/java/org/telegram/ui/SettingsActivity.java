@@ -794,6 +794,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
+        // VelvetGram start
+        items.add(SettingCell.Factory.of(100, 0xFF9C4DFF, 0xFF5E35B1, R.drawable.settings_chat, getString(R.string.VelvetDesignTitle), getString(R.string.VelvetDesignSubtitle)));
+        items.add(UItem.asShadow(null));
+        // VelvetGram end
+
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
@@ -811,9 +816,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
-        if (!getMessagesController().premiumFeaturesBlocked()) {
+        // VelvetGram start
+        if (!getMessagesController().premiumFeaturesBlocked() && !org.telegram.messenger.velvet.VelvetConfig.hidePremiumUpsells) {
             items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
         }
+        // VelvetGram end
         if (getMessagesController().starsPurchaseAvailable()) {
             StarsController c = StarsController.getInstance(currentAccount);
             long balance = c.getBalance().amount;
@@ -825,9 +832,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
         }
 
-        if (!getMessagesController().premiumFeaturesBlocked()) {
+        // VelvetGram start
+        if (!getMessagesController().premiumFeaturesBlocked() && !org.telegram.messenger.velvet.VelvetConfig.hidePremiumUpsells) {
             items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
         }
+        // VelvetGram end
         if (!getMessagesController().premiumPurchaseBlocked()) {
             items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
         }
@@ -907,6 +916,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
         switch (item.id) {
+            // VelvetGram start
+            case 100:
+                presentSettingFragment(new org.telegram.ui.velvet.VelvetDesignActivity());
+                break;
+            // VelvetGram end
             case 1:
                 presentSettingFragment(new UserInfoActivity());
                 break;

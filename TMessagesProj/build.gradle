@@ -129,7 +129,13 @@ dependencies {
 android {
     compileSdk 36
     buildToolsVersion '36.0.0'
-    ndkVersion "27.2.12479018"
+    // VelvetGram start
+    ndkVersion project.hasProperty("velvetNdkVersion") ? project.property("velvetNdkVersion") : "27.2.12479018"
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+    // VelvetGram end
 
 
     externalNativeBuild {
@@ -161,6 +167,15 @@ android {
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
+
+        // VelvetGram start
+        def velvetAppIdRaw = System.getenv("VELVET_APP_ID") ?: getProps("VELVET_APP_ID")
+        def velvetAppId = (velvetAppIdRaw != null && velvetAppIdRaw.toString().trim().isInteger()) ? velvetAppIdRaw.toString().trim() : "4"
+        def velvetAppHashRaw = System.getenv("VELVET_APP_HASH") ?: getProps("VELVET_APP_HASH")
+        def velvetAppHash = (velvetAppHashRaw != null && !velvetAppHashRaw.toString().trim().isEmpty()) ? velvetAppHashRaw.toString().trim() : "014b35b6184100b085b0d0572f9b5103"
+        buildConfigField "int", "VELVET_APP_ID", velvetAppId
+        buildConfigField "String", "VELVET_APP_HASH", "\"" + velvetAppHash + "\""
+        // VelvetGram end
 
         externalNativeBuild {
             cmake {

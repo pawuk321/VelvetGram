@@ -4951,6 +4951,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             if ((messageSendPreview != null && messageSendPreview.isShowing()) || (runningAnimationAudio != null && runningAnimationAudio.isRunning()) || moveToSendStateRunnable != null) {
                 return;
             }
+            // VelvetGram start
+            org.telegram.messenger.velvet.VelvetAnimationEngine.animateSendBounce(sendButton, findInputViewsContainer());
+            // VelvetGram end
             sendMessage();
         });
         sendButton.setOnLongClickListener(this::onSendLongClick);
@@ -8578,6 +8581,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 isPaste = false;
                 checkSendButton(true);
+                // VelvetGram start
+                if (!ignoreTextChange && count > 0) {
+                    org.telegram.messenger.velvet.VelvetAnimationEngine.animateTypingPulse(findInputViewsContainer(), sendButton);
+                }
+                // VelvetGram end
                 CharSequence message = AndroidUtilities.getTrimmedString(charSequence.toString());
                 if (delegate != null) {
                     if (!ignoreTextChange) {

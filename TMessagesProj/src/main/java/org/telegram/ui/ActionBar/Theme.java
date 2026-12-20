@@ -7467,6 +7467,9 @@ public class Theme {
     }
 
     public static void applyCommonTheme() {
+        // VelvetGram start
+        org.telegram.messenger.velvet.VelvetThemeEngine.onThemeApplied(ApplicationLoader.applicationContext);
+        // VelvetGram end
         if (dividerPaint == null) {
             return;
         }
@@ -8783,7 +8786,12 @@ public class Theme {
                 return animatingColors.valueAt(index);
             }
         }
-        return getColorFromTable(currentColors, key, isDefault);
+        // VelvetGram start
+        return org.telegram.messenger.velvet.VelvetThemeEngine.overrideColor(
+                key,
+                getColorFromTable(currentColors, key, isDefault)
+        );
+        // VelvetGram end
     }
 
     /**

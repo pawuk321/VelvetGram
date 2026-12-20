@@ -756,7 +756,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         Theme.createDialogsResources(context);
         drawMonoforumAvatar = false;
         drawCommunityAvatar = false;
-        avatarImage.setRoundRadius(dp(26));
+        // VelvetGram start
+        avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(dp(26)));
+        // VelvetGram end
         for (int i = 0; i < thumbImage.length; ++i) {
             thumbImage[i] = new ImageReceiver(this);
             thumbImage[i].ignoreNotifications = true;
@@ -3326,7 +3328,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             drawMonoforumAvatar = false;
             drawCommunityAvatar = false;
-            avatarImage.setRoundRadius(dp(26));
+            // VelvetGram start
+            avatarImage.setRoundRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(dp(26)));
+            // VelvetGram end
             drawUnmute = false;
         } else {
             int oldUnreadCount = unreadCount;
@@ -3781,7 +3785,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 avatarRadius = dp(28);
             }
 
-            avatarImage.setRoundRadius(avatarRadius);
+            // VelvetGram start
+            avatarImage.setRoundRadius(drawMonoforumAvatar
+                    ? avatarRadius
+                    : org.telegram.messenger.velvet.VelvetRadiusHelper.getAvatarRadiusPx(avatarRadius));
+            // VelvetGram end
         }
         if (!isTopic && (getMeasuredWidth() != 0 || getMeasuredHeight() != 0)) {
             rebuildLayout = true;

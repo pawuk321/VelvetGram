@@ -111,7 +111,9 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
         setOnItemClickListener((view, position) -> {
             IconHolderView holderView = (IconHolderView) view;
             LauncherIconController.LauncherIcon icon = availableIcons.get(position);
-            if (icon.premium && !UserConfig.hasPremiumOnAccounts()) {
+            // VelvetGram start
+            if (icon.premium && !UserConfig.hasPremiumOnAccounts() && !org.telegram.messenger.velvet.VelvetConfig.unlockAllAppIcons) {
+            // VelvetGram end
                 fragment.showDialog(new PremiumFeatureBottomSheet(fragment, PremiumPreviewFragment.PREMIUM_FEATURE_APPLICATION_ICONS, true));
                 return;
             }
@@ -291,7 +293,9 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
             iconView.setImageResource(icon.background);
 
             MarginLayoutParams params = (MarginLayoutParams) titleView.getLayoutParams();
-            if (icon.premium && !UserConfig.hasPremiumOnAccounts()) {
+            // VelvetGram start
+            if (icon.premium && !UserConfig.hasPremiumOnAccounts() && !org.telegram.messenger.velvet.VelvetConfig.unlockAllAppIcons) {
+            // VelvetGram end
                 SpannableString str = new SpannableString("d " + LocaleController.getString(icon.title));
                 ColoredImageSpan span = new ColoredImageSpan(R.drawable.msg_mini_premiumlock);
                 span.setTopOffset(1);

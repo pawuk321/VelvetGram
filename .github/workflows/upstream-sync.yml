@@ -1,0 +1,72 @@
+name: Sync Upstream Telegram
+
+on:
+  schedule:
+    # Check for official Telegram Android updates every day at 06:00 UTC
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-upstream:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout VelvetGram
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fetch DrKLO/Telegram upstream master
+        id: fetch
+        run: |
+          git config user.name "VelvetGram Sync Bot"
+          git config user.email "velvetgram-bot@users.noreply.github.com"
+          git remote add upstream https://github.com/DrKLO/Telegram.git || git remote set-url upstream https://github.com/DrKLO/Telegram.git
+          git fetch upstream master
+
+          UPSTREAM_SHA=$(git rev-parse upstream/master)
+          UPSTREAM_SHORT=$(git rev-parse --short upstream/master)
+          echo "upstream_sha=$UPSTREAM_SHA" >> "$GITHUB_OUTPUT"
+          echo "upstream_short=$UPSTREAM_SHORT" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor "$UPSTREAM_SHA" HEAD; then
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
+            echo "VelvetGram is already up to date with DrKLO/Telegram ($UPSTREAM_SHORT)."
+          else
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
+            echo "New upstream Telegram commits detected ($UPSTREAM_SHORT)!"
+          fi
+
+      - name: Create or update upstream sync branch
+        if: steps.fetch.outputs.has_updates == 'true'
+        id: merge
+        run: |
+          BRANCH="upstream-sync/telegram-${{ steps.fetch.outputs.upstream_short }}"
+          git checkout -B "$BRANCH"
+          if git merge --no-edit upstream/master; then
+            echo "clean_merge=true" >> "$GITHUB_OUTPUT"
+            git push --force origin "$BRANCH"
+          else
+            echo "clean_merge=false" >> "$GITHUB_OUTPUT"
+            git merge --abort
+            echo "Merge had conflicts — manual resolution required."
+          fi
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Open Pull Request for clean upstream merge
+        if: steps.fetch.outputs.has_updates == 'true' && steps.merge.outputs.clean_merge == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="${{ steps.merge.outputs.branch }}"
+          EXISTING=$(gh pr list --head "$BRANCH" --json number -q '.[0].number')
+          if [ -z "$EXISTING" ]; then
+            gh pr create \
+              --title "chore(upstream): sync official Telegram (${{ steps.fetch.outputs.upstream_short }})" \
+              --body "Automated clean merge from \`DrKLO/Telegram@master\` (\`${{ steps.fetch.outputs.upstream_sha }}\`). CI will run VelvetGram unit tests and build an APK automatically." \
+              --head "$BRANCH" \
+              --base master
+          fi

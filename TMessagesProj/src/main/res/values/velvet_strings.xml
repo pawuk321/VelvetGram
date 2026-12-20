@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="VelvetDesignTitle">VelvetGram Design</string>
+    <string name="VelvetDesignSubtitle">Colors, radii, glass blur, spring animations</string>
+
+    <string name="VelvetPreviewIncoming">VelvetGram feels silky fast</string>
+    <string name="VelvetPreviewOutgoing">Zero plugin lag, pure native 120Hz</string>
+    <string name="VelvetPreviewTapHint">Tap card to preview spring physics...</string>
+
+    <string name="VelvetPresetNoir">Velvet Noir</string>
+    <string name="VelvetPresetAmethyst">Amethyst Glass</string>
+    <string name="VelvetPresetOled">Pure OLED Neon</string>
+    <string name="VelvetPresetMaterialYou">Material You</string>
+    <string name="VelvetPresetMinimal">Minimal Soft</string>
+    <string name="VelvetPresetStock">Stock</string>
+
+    <string name="VelvetSectionColors">Colors &amp; Surfaces</string>
+    <string name="VelvetCustomHexColor">Custom Accent HEX</string>
+    <string name="VelvetInvalidHexColor">Invalid HEX color. Use format #8B5CF6.</string>
+    <string name="VelvetMaterialYou">Material You Dynamic Color</string>
+    <string name="VelvetMaterialYouDesc">Match Android 12+ wallpaper accent color automatically</string>
+    <string name="VelvetMaterialYouUnsupported">Material You requires Android 12 or newer</string>
+    <string name="VelvetPureAmoled">Pure AMOLED Black</string>
+    <string name="VelvetPureAmoledDesc">True #000000 dark backgrounds for OLED displays</string>
+    <string name="VelvetFrostedBlur">Frosted Glass Blur</string>
+    <string name="VelvetBlurIntensity">Blur &amp; Glow Intensity</string>
+
+    <string name="VelvetSectionRadii">Corner Radii</string>
+    <string name="VelvetAvatarRadius">Avatar Corners</string>
+    <string name="VelvetBubbleRadius">Message Bubbles</string>
+    <string name="VelvetInputRadius">Input Bar Island</string>
+    <string name="VelvetCardRadius">Cards &amp; Surfaces</string>
+    <string name="VelvetFabRadius">Floating Action Button</string>
+
+    <string name="VelvetSectionAnimations">Spring Animations</string>
+    <string name="VelvetTypingSpring">Typing Spring Pulse</string>
+    <string name="VelvetTypingSpringDesc">Smooth elastic micro-pulse on composer while typing</string>
+    <string name="VelvetSendBounce">Send Button Bounce</string>
+    <string name="VelvetListEntrance">Smooth Card Entrance</string>
+    <string name="VelvetAnimStyle">Spring Physics Style</string>
+    <string name="VelvetAnimOff">Off</string>
+    <string name="VelvetAnimSubtle">Subtle</string>
+    <string name="VelvetAnimSpring">Velvet Spring</string>
+    <string name="VelvetAnimBouncy">Bouncy</string>
+
+    <string name="VelvetSectionPerks">Local Perks</string>
+    <string name="VelvetHideSponsored">Hide Sponsored Messages</string>
+    <string name="VelvetHideSponsoredDesc">Cleanly hide channel and bot ads locally</string>
+    <string name="VelvetUnlockAppIcons">Unlock All App Icons</string>
+    <string name="VelvetHideUpsells">Hide Telegram Premium Banners</string>
+
+    <string name="VelvetResetDefaults">Reset VelvetGram Design</string>
+    <string name="VelvetResetDefaultsConfirm">Restore all colors, corner radii, blur, and animation settings to Velvet Noir defaults?</string>
+    <string name="VelvetResetDone">VelvetGram Design restored to defaults</string>
+    <string name="VelvetDesignFooter">VelvetGram Design runs natively inside Telegram\'s renderer with O(1) color lookups and hardware-accelerated SpringAnimation physics — zero plugin lag.</string>
+</resources>

@@ -43,7 +43,9 @@ android {
 
     androidResources {
         noCompress += "pack"
-        localeFilters += ["zz"]
+        // VelvetGram start
+        localeFilters += ["zz", "ru"]
+        // VelvetGram end
     }
 
     signingConfigs {
@@ -105,7 +107,13 @@ android {
     productFlavors {
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                // VelvetGram start
+                if (project.hasProperty("velvetAbi")) {
+                    abiFilters(*project.property("velvetAbi").toString().split(","))
+                } else {
+                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                }
+                // VelvetGram end
             }
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
@@ -119,7 +127,9 @@ android {
         minSdk 23
         targetSdk 36
         versionName APP_VERSION_NAME
-        ndkVersion "27.2.12479018"
+        // VelvetGram start
+        ndkVersion project.hasProperty("velvetNdkVersion") ? project.property("velvetNdkVersion") : "27.2.12479018"
+        // VelvetGram end
 
         multiDexEnabled true
 
@@ -146,7 +156,9 @@ android {
 
 // Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
 telegramApp {
-    apkName = "app.apk"
+    // VelvetGram start
+    apkName = "VelvetGram.apk"
+    // VelvetGram end
 }
 
 apply plugin: 'com.google.gms.google-services'

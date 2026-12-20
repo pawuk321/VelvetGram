@@ -152,6 +152,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private int themedIconColor;
     private boolean themedIconColorSet;
     private int themedBackgroundColor, themedBackgroundPressedColor;
+    // VelvetGram start
+    private int velvetAppliedFabRadiusPx = -1;
+    // VelvetGram end
 
     @Override
     public void updateColors() {
@@ -199,7 +202,11 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
             final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
             final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
-            if (recolorBackground) {
+            // VelvetGram start
+            final int desiredFabRadiusPx = org.telegram.messenger.velvet.VelvetRadiusHelper.isFabCircular()
+                    ? -1
+                    : org.telegram.messenger.velvet.VelvetRadiusHelper.getFabRadiusPx();
+            if (recolorBackground && velvetAppliedFabRadiusPx == desiredFabRadiusPx) {
                 if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                     themedBackgroundColor = color;
                     themedBackgroundPressedColor = pressedColor;
@@ -210,8 +217,16 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                velvetAppliedFabRadiusPx = desiredFabRadiusPx;
+                if (desiredFabRadiusPx < 0) {
+                    setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+                    setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                } else {
+                    setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, desiredFabRadiusPx));
+                    setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(desiredFabRadiusPx, color, pressedColor));
+                }
             }
+            // VelvetGram end
         }
     }
 

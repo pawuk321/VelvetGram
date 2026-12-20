@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="VelvetDesignTitle">Дизайн VelvetGram</string>
+    <string name="VelvetDesignSubtitle">Цвета, скругления, стекло, плавные анимации</string>
+
+    <string name="VelvetPreviewIncoming">VelvetGram летает без лагов</string>
+    <string name="VelvetPreviewOutgoing">Нативный рендер 120 Гц, без плагинов</string>
+    <string name="VelvetPreviewTapHint">Нажмите на карточку для теста пружины...</string>
+
+    <string name="VelvetPresetNoir">Velvet Noir</string>
+    <string name="VelvetPresetAmethyst">Аметист Стекло</string>
+    <string name="VelvetPresetOled">AMOLED Неон</string>
+    <string name="VelvetPresetMaterialYou">Material You</string>
+    <string name="VelvetPresetMinimal">Мягкий стиль</string>
+    <string name="VelvetPresetStock">Стандарт</string>
+
+    <string name="VelvetSectionColors">Цвета и поверхности</string>
+    <string name="VelvetCustomHexColor">Свой HEX-цвет акцента</string>
+    <string name="VelvetInvalidHexColor">Неверный HEX-цвет. Используйте формат #8B5CF6.</string>
+    <string name="VelvetMaterialYou">Динамические цвета Material You</string>
+    <string name="VelvetMaterialYouDesc">Автоматический акцент из обоев Android 12+</string>
+    <string name="VelvetMaterialYouUnsupported">Material You доступен на Android 12 и выше</string>
+    <string name="VelvetPureAmoled">Чистый AMOLED чёрный</string>
+    <string name="VelvetPureAmoledDesc">Настоящий #000000 фон для OLED-экранов в тёмной теме</string>
+    <string name="VelvetFrostedBlur">Размытие и эффект стекла</string>
+    <string name="VelvetBlurIntensity">Интенсивность стекла и свечения</string>
+
+    <string name="VelvetSectionRadii">Закругления элементов</string>
+    <string name="VelvetAvatarRadius">Закругление аватаров</string>
+    <string name="VelvetBubbleRadius">Пузыри сообщений</string>
+    <string name="VelvetInputRadius">Поле ввода сообщения</string>
+    <string name="VelvetCardRadius">Карточки и панели</string>
+    <string name="VelvetFabRadius">Кнопка нового чата (FAB)</string>
+
+    <string name="VelvetSectionAnimations">Плавные пружинные анимации</string>
+    <string name="VelvetTypingSpring">Пружинный отклик при наборе</string>
+    <string name="VelvetTypingSpringDesc">Мягкий микро-импульс поля ввода и кнопки при печати</string>
+    <string name="VelvetSendBounce">Отскок при отправке</string>
+    <string name="VelvetListEntrance">Плавное появление карточек</string>
+    <string name="VelvetAnimStyle">Физика анимаций</string>
+    <string name="VelvetAnimOff">Выкл</string>
+    <string name="VelvetAnimSubtle">Деликатная</string>
+    <string name="VelvetAnimSpring">Velvet Пружина</string>
+    <string name="VelvetAnimBouncy">Упругая</string>
+
+    <string name="VelvetSectionPerks">Локальные фишки</string>
+    <string name="VelvetHideSponsored">Скрывать рекламные посты</string>
+    <string name="VelvetHideSponsoredDesc">Локально скрывает спонсорские сообщения в каналах</string>
+    <string name="VelvetUnlockAppIcons">Все иконки приложения</string>
+    <string name="VelvetHideUpsells">Скрыть баннеры Telegram Premium</string>
+
+    <string name="VelvetResetDefaults">Сбросить дизайн VelvetGram</string>
+    <string name="VelvetResetDefaultsConfirm">Вернуть все цвета, радиусы, размытие и анимации к профилю Velvet Noir?</string>
+    <string name="VelvetResetDone">Дизайн VelvetGram сброшен по умолчанию</string>
+    <string name="VelvetDesignFooter">Модуль дизайна VelvetGram встроен нативно в движок отрисовки с O(1) палитрой и аппаратной SpringAnimation — без тяжёлых плагинов и фризов.</string>
+</resources>

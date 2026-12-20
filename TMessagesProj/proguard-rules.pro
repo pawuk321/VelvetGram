@@ -97,3 +97,7 @@
 # Use -keep to explicitly keep any other classes shrinking would remove
 #-dontoptimize
 #-dontobfuscate
+
+# VelvetGram Design Module
+-keep class org.telegram.messenger.velvet.** { *; }
+-keep class org.telegram.ui.velvet.** { *; }

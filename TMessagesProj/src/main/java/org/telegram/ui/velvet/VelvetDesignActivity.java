@@ -1,0 +1,1007 @@
+package org.telegram.ui.velvet;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.messenger.velvet.VelvetAnimationEngine;
+import org.telegram.messenger.velvet.VelvetColorMath;
+import org.telegram.messenger.velvet.VelvetConfig;
+import org.telegram.messenger.velvet.VelvetThemeEngine;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.ShadowSectionCell;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
+import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.LauncherIconController;
+
+/**
+ * Native VelvetGram Design control center.
+ * Zero plugin runtime overhead — every control binds directly to {@link VelvetConfig},
+ * {@link VelvetThemeEngine}, and {@link VelvetAnimationEngine} with real-time live preview.
+ */
+public class VelvetDesignActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
+
+    private static final int VIEW_TYPE_PREVIEW = 0;
+    private static final int VIEW_TYPE_PRESETS = 1;
+    private static final int VIEW_TYPE_HEADER = 2;
+    private static final int VIEW_TYPE_SWATCHES = 3;
+    private static final int VIEW_TYPE_CHECK = 4;
+    private static final int VIEW_TYPE_SLIDER = 5;
+    private static final int VIEW_TYPE_SETTINGS = 6;
+    private static final int VIEW_TYPE_ICONS = 7;
+    private static final int VIEW_TYPE_SHADOW = 8;
+    private static final int VIEW_TYPE_INFO = 9;
+
+    private RecyclerListView listView;
+    private ListAdapter listAdapter;
+    private VelvetPreviewView previewView;
+
+    private int rowCount;
+    private int previewRow;
+    private int presetsRow;
+    private int colorsHeaderRow;
+    private int accentSwatchesRow;
+    private int customHexRow;
+    private int materialYouRow;
+    private int pureAmoledRow;
+    private int frostedBlurRow;
+    private int blurIntensityRow;
+    private int colorsShadowRow;
+
+    private int radiiHeaderRow;
+    private int avatarRadiusRow;
+    private int bubbleRadiusRow;
+    private int inputRadiusRow;
+    private int cardRadiusRow;
+    private int fabRadiusRow;
+    private int radiiShadowRow;
+
+    private int animHeaderRow;
+    private int typingAnimRow;
+    private int sendAnimRow;
+    private int listAnimRow;
+    private int animStyleRow;
+    private int animShadowRow;
+
+    private int perksHeaderRow;
+    private int hideSponsoredRow;
+    private int unlockIconsRow;
+    private int appIconsStripRow;
+    private int hideUpsellsRow;
+    private int perksShadowRow;
+
+    private int resetRow;
+    private int footerInfoRow;
+
+    @Override
+    public boolean onFragmentCreate() {
+        super.onFragmentCreate();
+        VelvetConfig.loadConfig();
+        updateRows();
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
+        return true;
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        super.onFragmentDestroy();
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.didSetNewTheme) {
+            if (fragmentView != null) {
+                fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+            }
+            if (actionBar != null) {
+                actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+            }
+            if (previewView != null) {
+                previewView.invalidate();
+            }
+            if (listAdapter != null) {
+                listAdapter.notifyDataSetChanged();
+            }
+        }
+    }
+
+    private void updateRows() {
+        rowCount = 0;
+        previewRow = rowCount++;
+        presetsRow = rowCount++;
+
+        colorsHeaderRow = rowCount++;
+        accentSwatchesRow = rowCount++;
+        customHexRow = rowCount++;
+        materialYouRow = rowCount++;
+        pureAmoledRow = rowCount++;
+        frostedBlurRow = rowCount++;
+        blurIntensityRow = rowCount++;
+        colorsShadowRow = rowCount++;
+
+        radiiHeaderRow = rowCount++;
+        avatarRadiusRow = rowCount++;
+        bubbleRadiusRow = rowCount++;
+        inputRadiusRow = rowCount++;
+        cardRadiusRow = rowCount++;
+        fabRadiusRow = rowCount++;
+        radiiShadowRow = rowCount++;
+
+        animHeaderRow = rowCount++;
+        typingAnimRow = rowCount++;
+        sendAnimRow = rowCount++;
+        listAnimRow = rowCount++;
+        animStyleRow = rowCount++;
+        animShadowRow = rowCount++;
+
+        perksHeaderRow = rowCount++;
+        hideSponsoredRow = rowCount++;
+        unlockIconsRow = rowCount++;
+        appIconsStripRow = rowCount++;
+        hideUpsellsRow = rowCount++;
+        perksShadowRow = rowCount++;
+
+        resetRow = rowCount++;
+        footerInfoRow = rowCount++;
+    }
+
+    @Override
+    public View createView(Context context) {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setAllowOverlayTitle(true);
+        actionBar.setTitle(LocaleController.getString(R.string.VelvetDesignTitle));
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) {
+                    finishFragment();
+                }
+            }
+        });
+
+        FrameLayout frameLayout = new FrameLayout(context);
+        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        fragmentView = frameLayout;
+
+        listView = new RecyclerListView(context);
+        listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+        listView.setVerticalScrollBarEnabled(false);
+        listAdapter = new ListAdapter(context);
+        listView.setAdapter(listAdapter);
+        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+        listView.setOnItemClickListener((view, position) -> {
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (position == customHexRow) {
+                showCustomHexDialog(context);
+            } else if (position == materialYouRow) {
+                if (!VelvetThemeEngine.isMaterialYouSupported()) {
+                    BulletinFactory.of(this).createErrorBulletin(
+                            LocaleController.getString(R.string.VelvetMaterialYouUnsupported)
+                    ).show();
+                    return;
+                }
+                VelvetConfig.materialYouEnabled = !VelvetConfig.materialYouEnabled;
+                if (VelvetConfig.materialYouEnabled) {
+                    VelvetConfig.customAccentEnabled = true;
+                }
+                persistAndApply(context, true);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.materialYouEnabled);
+                }
+            } else if (position == pureAmoledRow) {
+                VelvetConfig.pureAmoledEnabled = !VelvetConfig.pureAmoledEnabled;
+                persistAndApply(context, true);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.pureAmoledEnabled);
+                }
+            } else if (position == frostedBlurRow) {
+                VelvetConfig.frostedBlurEnabled = !VelvetConfig.frostedBlurEnabled;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.frostedBlurEnabled);
+                }
+            } else if (position == typingAnimRow) {
+                VelvetConfig.typingSpringAnimation = !VelvetConfig.typingSpringAnimation;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.typingSpringAnimation);
+                }
+            } else if (position == sendAnimRow) {
+                VelvetConfig.sendBounceAnimation = !VelvetConfig.sendBounceAnimation;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.sendBounceAnimation);
+                }
+                if (VelvetConfig.sendBounceAnimation && previewView != null) {
+                    VelvetAnimationEngine.animateSendBounce(previewView, null);
+                }
+            } else if (position == listAnimRow) {
+                VelvetConfig.listEntranceAnimation = !VelvetConfig.listEntranceAnimation;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.listEntranceAnimation);
+                }
+            } else if (position == animStyleRow) {
+                showAnimationStyleDialog(context);
+            } else if (position == hideSponsoredRow) {
+                VelvetConfig.hideSponsoredMessages = !VelvetConfig.hideSponsoredMessages;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.hideSponsoredMessages);
+                }
+            } else if (position == unlockIconsRow) {
+                VelvetConfig.unlockAllAppIcons = !VelvetConfig.unlockAllAppIcons;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.unlockAllAppIcons);
+                }
+                listAdapter.notifyItemChanged(appIconsStripRow);
+            } else if (position == hideUpsellsRow) {
+                VelvetConfig.hidePremiumUpsells = !VelvetConfig.hidePremiumUpsells;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.hidePremiumUpsells);
+                }
+            } else if (position == resetRow) {
+                showResetConfirmation(context);
+            }
+        });
+
+        return fragmentView;
+    }
+
+    private void persistAndApply(Context context, boolean refreshTheme) {
+        VelvetConfig.saveConfig();
+        if (previewView != null) {
+            previewView.invalidate();
+        }
+        if (refreshTheme) {
+            VelvetThemeEngine.applyAndRefresh(context);
+        }
+    }
+
+    private void showCustomHexDialog(Context context) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(R.string.VelvetCustomHexColor));
+
+        EditText editText = new EditText(context);
+        editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editText.setSingleLine(true);
+        editText.setHint("#8B5CF6");
+        editText.setText(VelvetColorMath.toHexString(VelvetConfig.customAccentColor));
+        editText.setSelection(editText.getText().length());
+        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
+
+        FrameLayout container = new FrameLayout(context);
+        container.setPadding(dp(22), dp(8), dp(22), dp(4));
+        container.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        builder.setView(container);
+
+        builder.setPositiveButton(LocaleController.getString(R.string.Save), (dialog, which) -> {
+            String raw = editText.getText() != null ? editText.getText().toString() : "";
+            int parsed = VelvetColorMath.parseHexColor(raw, -1);
+            if (parsed == -1) {
+                BulletinFactory.of(this).createErrorBulletin(
+                        LocaleController.getString(R.string.VelvetInvalidHexColor)
+                ).show();
+                return;
+            }
+            VelvetConfig.setCustomAccentColor(parsed);
+            persistAndApply(context, true);
+            listAdapter.notifyDataSetChanged();
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private void showAnimationStyleDialog(Context context) {
+        CharSequence[] labels = new CharSequence[] {
+                LocaleController.getString(R.string.VelvetAnimOff),
+                LocaleController.getString(R.string.VelvetAnimSubtle),
+                LocaleController.getString(R.string.VelvetAnimSpring),
+                LocaleController.getString(R.string.VelvetAnimBouncy)
+        };
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(R.string.VelvetAnimStyle));
+        builder.setItems(labels, (dialog, which) -> {
+            VelvetConfig.animationStyle = which;
+            persistAndApply(context, false);
+            listAdapter.notifyItemChanged(animStyleRow);
+            if (previewView != null && which != VelvetConfig.ANIM_OFF) {
+                VelvetAnimationEngine.animateSendBounce(previewView, null);
+            }
+        });
+        showDialog(builder.create());
+    }
+
+    private void showResetConfirmation(Context context) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle(LocaleController.getString(R.string.VelvetResetDefaults));
+        builder.setMessage(LocaleController.getString(R.string.VelvetResetDefaultsConfirm));
+        builder.setPositiveButton(LocaleController.getString(R.string.Reset), (dialog, which) -> {
+            VelvetConfig.resetDefaults();
+            VelvetThemeEngine.applyAndRefresh(context);
+            listAdapter.notifyDataSetChanged();
+            BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.done,
+                    LocaleController.getString(R.string.VelvetResetDone)
+            ).show();
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private String getAnimationStyleName(int style) {
+        switch (style) {
+            case VelvetConfig.ANIM_OFF:
+                return LocaleController.getString(R.string.VelvetAnimOff);
+            case VelvetConfig.ANIM_SUBTLE:
+                return LocaleController.getString(R.string.VelvetAnimSubtle);
+            case VelvetConfig.ANIM_BOUNCY:
+                return LocaleController.getString(R.string.VelvetAnimBouncy);
+            case VelvetConfig.ANIM_VELVET_SPRING:
+            default:
+                return LocaleController.getString(R.string.VelvetAnimSpring);
+        }
+    }
+
+    private class ListAdapter extends RecyclerListView.SelectionAdapter {
+        private final Context mContext;
+
+        ListAdapter(Context context) {
+            mContext = context;
+        }
+
+        @Override
+        public int getItemCount() {
+            return rowCount;
+        }
+
+        @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            int pos = holder.getAdapterPosition();
+            return pos == customHexRow
+                    || pos == materialYouRow
+                    || pos == pureAmoledRow
+                    || pos == frostedBlurRow
+                    || pos == typingAnimRow
+                    || pos == sendAnimRow
+                    || pos == listAnimRow
+                    || pos == animStyleRow
+                    || pos == hideSponsoredRow
+                    || pos == unlockIconsRow
+                    || pos == hideUpsellsRow
+                    || pos == resetRow;
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            if (position == previewRow) {
+                return VIEW_TYPE_PREVIEW;
+            } else if (position == presetsRow) {
+                return VIEW_TYPE_PRESETS;
+            } else if (position == colorsHeaderRow || position == radiiHeaderRow
+                    || position == animHeaderRow || position == perksHeaderRow) {
+                return VIEW_TYPE_HEADER;
+            } else if (position == accentSwatchesRow) {
+                return VIEW_TYPE_SWATCHES;
+            } else if (position == blurIntensityRow || position == avatarRadiusRow
+                    || position == bubbleRadiusRow || position == inputRadiusRow
+                    || position == cardRadiusRow || position == fabRadiusRow) {
+                return VIEW_TYPE_SLIDER;
+            } else if (position == customHexRow || position == animStyleRow || position == resetRow) {
+                return VIEW_TYPE_SETTINGS;
+            } else if (position == appIconsStripRow) {
+                return VIEW_TYPE_ICONS;
+            } else if (position == colorsShadowRow || position == radiiShadowRow
+                    || position == animShadowRow || position == perksShadowRow) {
+                return VIEW_TYPE_SHADOW;
+            } else if (position == footerInfoRow) {
+                return VIEW_TYPE_INFO;
+            }
+            return VIEW_TYPE_CHECK;
+        }
+
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View view;
+            switch (viewType) {
+                case VIEW_TYPE_PREVIEW:
+                    previewView = new VelvetPreviewView(mContext);
+                    previewView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    view = previewView;
+                    break;
+                case VIEW_TYPE_PRESETS:
+                    view = new PresetsStripView(mContext);
+                    break;
+                case VIEW_TYPE_HEADER:
+                    view = new HeaderCell(mContext);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    break;
+                case VIEW_TYPE_SWATCHES:
+                    view = new AccentSwatchesView(mContext);
+                    break;
+                case VIEW_TYPE_SLIDER:
+                    view = new VelvetSliderCell(mContext);
+                    break;
+                case VIEW_TYPE_SETTINGS:
+                    view = new TextSettingsCell(mContext);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    break;
+                case VIEW_TYPE_ICONS:
+                    view = new AppIconsStripView(mContext);
+                    break;
+                case VIEW_TYPE_SHADOW:
+                    view = new ShadowSectionCell(mContext);
+                    break;
+                case VIEW_TYPE_INFO:
+                    view = new TextInfoPrivacyCell(mContext);
+                    break;
+                case VIEW_TYPE_CHECK:
+                default:
+                    view = new TextCheckCell(mContext);
+                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    break;
+            }
+            view.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+            return new RecyclerListView.Holder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            int viewType = holder.getItemViewType();
+            if (viewType == VIEW_TYPE_PREVIEW) {
+                holder.itemView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                holder.itemView.invalidate();
+            } else if (viewType == VIEW_TYPE_PRESETS) {
+                ((PresetsStripView) holder.itemView).refresh();
+            } else if (viewType == VIEW_TYPE_HEADER) {
+                HeaderCell cell = (HeaderCell) holder.itemView;
+                cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                if (position == colorsHeaderRow) {
+                    cell.setText(LocaleController.getString(R.string.VelvetSectionColors));
+                } else if (position == radiiHeaderRow) {
+                    cell.setText(LocaleController.getString(R.string.VelvetSectionRadii));
+                } else if (position == animHeaderRow) {
+                    cell.setText(LocaleController.getString(R.string.VelvetSectionAnimations));
+                } else if (position == perksHeaderRow) {
+                    cell.setText(LocaleController.getString(R.string.VelvetSectionPerks));
+                }
+            } else if (viewType == VIEW_TYPE_SWATCHES) {
+                ((AccentSwatchesView) holder.itemView).refresh();
+            } else if (viewType == VIEW_TYPE_SLIDER) {
+                VelvetSliderCell slider = (VelvetSliderCell) holder.itemView;
+                if (position == blurIntensityRow) {
+                    slider.bind(
+                            LocaleController.getString(R.string.VelvetBlurIntensity),
+                            VelvetConfig.MIN_BLUR_INTENSITY,
+                            VelvetConfig.MAX_BLUR_INTENSITY,
+                            VelvetConfig.blurIntensity,
+                            "%",
+                            false,
+                            val -> {
+                                VelvetConfig.setBlurIntensity(val);
+                                VelvetConfig.saveConfig();
+                                if (previewView != null) {
+                                    previewView.invalidate();
+                                }
+                            }
+                    );
+                } else if (position == avatarRadiusRow) {
+                    slider.bind(
+                            LocaleController.getString(R.string.VelvetAvatarRadius),
+                            VelvetConfig.MIN_AVATAR_RADIUS_DP,
+                            VelvetConfig.MAX_AVATAR_RADIUS_DP,
+                            VelvetConfig.avatarRadiusDp,
+                            " dp",
+                            true,
+                            val -> {
+                                VelvetConfig.setAvatarRadiusDp(val);
+                                VelvetConfig.saveConfig();
+                                if (previewView != null) {
+                                    previewView.invalidate();
+                                }
+                            }
+                    );
+                } else if (position == bubbleRadiusRow) {
+                    slider.bind(
+                            LocaleController.getString(R.string.VelvetBubbleRadius),
+                            VelvetConfig.MIN_BUBBLE_RADIUS_DP,
+                            VelvetConfig.MAX_BUBBLE_RADIUS_DP,
+                            VelvetConfig.bubbleRadiusDp,
+                            " dp",
+                            true,
+                            val -> {
+                                VelvetConfig.setBubbleRadiusDp(val);
+                                VelvetConfig.saveConfig();
+                                if (previewView != null) {
+                                    previewView.invalidate();
+                                }
+                            }
+                    );
+                } else if (position == inputRadiusRow) {
+                    slider.bind(
+                            LocaleController.getString(R.string.VelvetInputRadius),
+                            VelvetConfig.MIN_INPUT_RADIUS_DP,
+                            VelvetConfig.MAX_INPUT_RADIUS_DP,
+                            VelvetConfig.inputBarRadiusDp,
+                            " dp",
+                            true,
+                            val -> {
+                                VelvetConfig.setInputBarRadiusDp(val);
+                                VelvetConfig.saveConfig();
+                                if (previewView != null) {
+                                    previewView.invalidate();
+                                }
+                            }
+                    );
+                } else if (position == cardRadiusRow) {
+                    slider.bind(
+                            LocaleController.getString(R.string.VelvetCardRadius),
+                            VelvetConfig.MIN_CARD_RADIUS_DP,
+                            VelvetConfig.MAX_CARD_RADIUS_DP,
+                            VelvetConfig.cardRadiusDp,
+                            " dp",
+                            true,
+                            val -> {
+                                VelvetConfig.setCardRadiusDp(val);
+                                VelvetConfig.saveConfig();
+                                if (previewView != null) {
+                                    previewView.invalidate();
+                                }
+                            }
+                    );
+                } else if (position == fabRadiusRow) {
+                    slider.bind(
+                            LocaleController.getString(R.string.VelvetFabRadius),
+                            VelvetConfig.MIN_FAB_RADIUS_DP,
+                            VelvetConfig.MAX_FAB_RADIUS_DP,
+                            VelvetConfig.fabRadiusDp,
+                            " dp",
+                            false,
+                            val -> {
+                                VelvetConfig.setFabRadiusDp(val);
+                                VelvetConfig.saveConfig();
+                                if (previewView != null) {
+                                    previewView.invalidate();
+                                }
+                            }
+                    );
+                }
+            } else if (viewType == VIEW_TYPE_SETTINGS) {
+                TextSettingsCell cell = (TextSettingsCell) holder.itemView;
+                cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                if (position == customHexRow) {
+                    cell.setTextAndValue(
+                            LocaleController.getString(R.string.VelvetCustomHexColor),
+                            VelvetColorMath.toHexString(VelvetConfig.customAccentColor),
+                            true
+                    );
+                } else if (position == animStyleRow) {
+                    cell.setTextAndValue(
+                            LocaleController.getString(R.string.VelvetAnimStyle),
+                            getAnimationStyleName(VelvetConfig.animationStyle),
+                            false
+                    );
+                } else if (position == resetRow) {
+                    cell.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
+                    cell.setText(LocaleController.getString(R.string.VelvetResetDefaults), false);
+                }
+            } else if (viewType == VIEW_TYPE_ICONS) {
+                ((AppIconsStripView) holder.itemView).refresh();
+            } else if (viewType == VIEW_TYPE_CHECK) {
+                TextCheckCell cell = (TextCheckCell) holder.itemView;
+                cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                if (position == materialYouRow) {
+                    cell.setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.VelvetMaterialYou),
+                            LocaleController.getString(R.string.VelvetMaterialYouDesc),
+                            VelvetConfig.materialYouEnabled,
+                            true,
+                            true
+                    );
+                } else if (position == pureAmoledRow) {
+                    cell.setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.VelvetPureAmoled),
+                            LocaleController.getString(R.string.VelvetPureAmoledDesc),
+                            VelvetConfig.pureAmoledEnabled,
+                            true,
+                            true
+                    );
+                } else if (position == frostedBlurRow) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.VelvetFrostedBlur),
+                            VelvetConfig.frostedBlurEnabled,
+                            true
+                    );
+                } else if (position == typingAnimRow) {
+                    cell.setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.VelvetTypingSpring),
+                            LocaleController.getString(R.string.VelvetTypingSpringDesc),
+                            VelvetConfig.typingSpringAnimation,
+                            true,
+                            true
+                    );
+                } else if (position == sendAnimRow) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.VelvetSendBounce),
+                            VelvetConfig.sendBounceAnimation,
+                            true
+                    );
+                } else if (position == listAnimRow) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.VelvetListEntrance),
+                            VelvetConfig.listEntranceAnimation,
+                            true
+                    );
+                } else if (position == hideSponsoredRow) {
+                    cell.setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.VelvetHideSponsored),
+                            LocaleController.getString(R.string.VelvetHideSponsoredDesc),
+                            VelvetConfig.hideSponsoredMessages,
+                            true,
+                            true
+                    );
+                } else if (position == unlockIconsRow) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.VelvetUnlockAppIcons),
+                            VelvetConfig.unlockAllAppIcons,
+                            true
+                    );
+                } else if (position == hideUpsellsRow) {
+                    cell.setTextAndCheck(
+                            LocaleController.getString(R.string.VelvetHideUpsells),
+                            VelvetConfig.hidePremiumUpsells,
+                            false
+                    );
+                }
+            } else if (viewType == VIEW_TYPE_INFO) {
+                TextInfoPrivacyCell info = (TextInfoPrivacyCell) holder.itemView;
+                info.setText(LocaleController.getString(R.string.VelvetDesignFooter));
+            }
+        }
+    }
+
+    private interface IntConsumer {
+        void accept(int value);
+    }
+
+    /**
+     * Horizontal pill strip for 1-tap VelvetGram design presets.
+     */
+    private class PresetsStripView extends HorizontalScrollView {
+        private final LinearLayout row;
+
+        PresetsStripView(Context context) {
+            super(context);
+            setHorizontalScrollBarEnabled(false);
+            row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(dp(14), dp(8), dp(14), dp(14));
+            addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            refresh();
+        }
+
+        void refresh() {
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            row.removeAllViews();
+            int[] presets = new int[] {
+                    VelvetConfig.PRESET_VELVET_NOIR,
+                    VelvetConfig.PRESET_AMETHYST_GLASS,
+                    VelvetConfig.PRESET_PURE_OLED_NEON,
+                    VelvetConfig.PRESET_MATERIAL_YOU,
+                    VelvetConfig.PRESET_MINIMAL_SOFT,
+                    VelvetConfig.PRESET_STOCK
+            };
+            int[] names = new int[] {
+                    R.string.VelvetPresetNoir,
+                    R.string.VelvetPresetAmethyst,
+                    R.string.VelvetPresetOled,
+                    R.string.VelvetPresetMaterialYou,
+                    R.string.VelvetPresetMinimal,
+                    R.string.VelvetPresetStock
+            };
+            int activeAccent = VelvetThemeEngine.resolveEffectiveAccent(getContext(), Theme.isCurrentThemeDark());
+            int textOnAccent = VelvetColorMath.deriveTextOnAccent(activeAccent);
+
+            for (int i = 0; i < presets.length; i++) {
+                final int presetId = presets[i];
+                boolean selected = VelvetConfig.designPreset == presetId;
+                TextView chip = new TextView(getContext());
+                chip.setText(LocaleController.getString(names[i]));
+                chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
+                chip.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
+                chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+                chip.setTextColor(selected ? textOnAccent : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(dp(18));
+                if (selected) {
+                    bg.setColor(activeAccent);
+                } else {
+                    bg.setColor(VelvetColorMath.withAlpha(activeAccent, Theme.isCurrentThemeDark() ? 0x26 : 0x16));
+                }
+                chip.setBackground(bg);
+
+                chip.setOnClickListener(v -> {
+                    VelvetConfig.applyPresetValues(presetId);
+                    persistAndApply(getContext(), true);
+                    VelvetAnimationEngine.animateSendBounce(v, previewView);
+                    if (listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
+                    }
+                });
+
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                lp.rightMargin = dp(8);
+                row.addView(chip, lp);
+            }
+        }
+    }
+
+    /**
+     * Interactive designer accent swatch strip.
+     */
+    private class AccentSwatchesView extends HorizontalScrollView {
+        private final LinearLayout row;
+
+        AccentSwatchesView(Context context) {
+            super(context);
+            setHorizontalScrollBarEnabled(false);
+            row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(dp(16), dp(8), dp(16), dp(12));
+            addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            refresh();
+        }
+
+        void refresh() {
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            row.removeAllViews();
+            for (int swatchColor : VelvetConfig.ACCENT_SWATCHES) {
+                boolean selected = VelvetConfig.customAccentEnabled
+                        && !VelvetConfig.materialYouEnabled
+                        && VelvetConfig.customAccentColor == swatchColor;
+                SwatchDot dot = new SwatchDot(getContext(), swatchColor, selected);
+                dot.setOnClickListener(v -> {
+                    VelvetConfig.setCustomAccentColor(swatchColor);
+                    persistAndApply(getContext(), true);
+                    VelvetAnimationEngine.animateSendBounce(v, previewView);
+                    if (listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+                lp.rightMargin = dp(10);
+                row.addView(dot, lp);
+            }
+        }
+    }
+
+    private static class SwatchDot extends View {
+        private final int color;
+        private final boolean selected;
+        private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        SwatchDot(Context context, int color, boolean selected) {
+            super(context);
+            this.color = color;
+            this.selected = selected;
+            fillPaint.setColor(color);
+            ringPaint.setStyle(Paint.Style.STROKE);
+            ringPaint.setStrokeWidth(dp(2.5f));
+            ringPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            float maxR = Math.min(cx, cy) - dp(2);
+            if (selected) {
+                canvas.drawCircle(cx, cy, maxR, ringPaint);
+                canvas.drawCircle(cx, cy, maxR - dp(4), fillPaint);
+            } else {
+                canvas.drawCircle(cx, cy, maxR - dp(2), fillPaint);
+            }
+        }
+    }
+
+    /**
+     * Smooth numeric slider cell with live pill readout.
+     */
+    private static class VelvetSliderCell extends LinearLayout {
+        private final TextView titleView;
+        private final TextView valueBadge;
+        private final SeekBar seekBar;
+        private final View dividerView;
+
+        VelvetSliderCell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setPadding(dp(20), dp(10), dp(20), 0);
+
+            LinearLayout headerRow = new LinearLayout(context);
+            headerRow.setOrientation(HORIZONTAL);
+            headerRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            titleView = new TextView(context);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
+            headerRow.addView(titleView, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            valueBadge = new TextView(context);
+            valueBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+            valueBadge.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
+            valueBadge.setPadding(dp(10), dp(3), dp(10), dp(3));
+            headerRow.addView(valueBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+            addView(headerRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            seekBar = new SeekBar(context);
+            LayoutParams sbLp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sbLp.topMargin = dp(4);
+            sbLp.bottomMargin = dp(10);
+            addView(seekBar, sbLp);
+
+            dividerView = new View(context);
+            addView(dividerView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1));
+        }
+
+        void bind(String title, int min, int max, int current, String suffix, boolean showDivider, IntConsumer onChange) {
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            titleView.setText(title);
+            titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+
+            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
+            valueBadge.setText(current + suffix);
+            valueBadge.setTextColor(accent);
+            GradientDrawable badgeBg = new GradientDrawable();
+            badgeBg.setCornerRadius(dp(10));
+            badgeBg.setColor(VelvetColorMath.withAlpha(accent, 0x22));
+            valueBadge.setBackground(badgeBg);
+
+            dividerView.setBackgroundColor(Theme.getColor(Theme.key_divider));
+            dividerView.setVisibility(showDivider ? VISIBLE : GONE);
+
+            seekBar.setOnSeekBarChangeListener(null);
+            seekBar.setMax(Math.max(1, max - min));
+            seekBar.setProgress(VelvetConfig.clamp(current, min, max) - min);
+            seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    int actual = min + progress;
+                    valueBadge.setText(actual + suffix);
+                    if (fromUser && onChange != null) {
+                        onChange.accept(actual);
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar bar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar bar) {
+                }
+            });
+        }
+    }
+
+    /**
+     * Built-in launcher icon switcher (works locally without requiring Telegram Premium).
+     */
+    private class AppIconsStripView extends HorizontalScrollView {
+        private final LinearLayout row;
+
+        AppIconsStripView(Context context) {
+            super(context);
+            setHorizontalScrollBarEnabled(false);
+            row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(dp(16), dp(8), dp(16), dp(14));
+            addView(row, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+            refresh();
+        }
+
+        void refresh() {
+            setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            row.removeAllViews();
+            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
+
+            for (LauncherIconController.LauncherIcon icon : LauncherIconController.LauncherIcon.values()) {
+                boolean active = LauncherIconController.isEnabled(icon);
+                LinearLayout item = new LinearLayout(getContext());
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setGravity(Gravity.CENTER_HORIZONTAL);
+                item.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+                GradientDrawable cardBg = new GradientDrawable();
+                cardBg.setCornerRadius(dp(16));
+                if (active) {
+                    cardBg.setColor(VelvetColorMath.withAlpha(accent, 0x26));
+                    cardBg.setStroke(dp(1.5f), accent);
+                } else {
+                    cardBg.setColor(0x00000000);
+                }
+                item.setBackground(cardBg);
+
+                FrameLayout iconFrame = new FrameLayout(getContext());
+                iconFrame.setBackgroundResource(icon.background);
+                ImageView fg = new ImageView(getContext());
+                fg.setImageResource(icon.foreground);
+                fg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                iconFrame.addView(fg, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
+                item.addView(iconFrame, LayoutHelper.createLinear(48, 48));
+
+                TextView label = new TextView(getContext());
+                label.setText(LocaleController.getString(icon.title));
+                label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+                label.setTextColor(active ? accent : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                labelLp.topMargin = dp(5);
+                item.addView(label, labelLp);
+
+                item.setOnClickListener(v -> {
+                    LauncherIconController.setIcon(icon);
+                    VelvetAnimationEngine.animateSendBounce(v, null);
+                    refresh();
+                    BulletinFactory.of(VelvetDesignActivity.this).createSimpleBulletin(
+                            R.raw.done,
+                            LocaleController.formatString(R.string.AppIconChangedTo, LocaleController.getString(icon.title))
+                    ).show();
+                });
+
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(74), ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.rightMargin = dp(6);
+                row.addView(item, lp);
+            }
+        }
+    }
+}

@@ -1736,6 +1736,11 @@ public class SharedConfig {
     }
 
     public static boolean chatBlurEnabled() {
+        // VelvetGram start
+        if (!org.telegram.messenger.velvet.VelvetConfig.frostedBlurEnabled) {
+            return false;
+        }
+        // VelvetGram end
         return canBlurChat() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
     }
 

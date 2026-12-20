@@ -89,7 +89,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
-        blurredBackgroundDrawable.setRadius(dp(INPUT_BUBBLE_RADIUS));
+        // VelvetGram start
+        blurredBackgroundDrawable.setRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getInputIslandRadiusPx());
+        // VelvetGram end
     }
 
     public void setUnderKeyboardBackgroundDrawable(BlurredBackgroundDrawable drawable) {
@@ -104,6 +106,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     @Override
     public void updateColors() {
         if (blurredBackgroundDrawable != null) {
+            // VelvetGram start
+            blurredBackgroundDrawable.setRadius(org.telegram.messenger.velvet.VelvetRadiusHelper.getInputIslandRadiusPx());
+            // VelvetGram end
             blurredBackgroundDrawable.updateColors();
         }
         if (underKeyboardBackgroundDrawable != null) {

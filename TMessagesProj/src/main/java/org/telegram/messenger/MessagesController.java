@@ -22728,6 +22728,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isSponsoredDisabled() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.hideSponsoredMessages) {
+            return true;
+        }
+        // VelvetGram end
         TLRPC.UserFull userFull = getUserFull(getUserConfig().getClientUserId());
         if (userFull == null) return false;
         return !userFull.sponsored_enabled;
