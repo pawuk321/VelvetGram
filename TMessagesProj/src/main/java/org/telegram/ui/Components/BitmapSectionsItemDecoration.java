@@ -164,6 +164,13 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
             drawSectionsBackgrounds(canvas);
             return;
         }
+        // VelvetGram start
+        if (ownCorners) {
+            canvas.drawRect(0.0f, 0.0f, parent.getWidth(), parent.getHeight(), backgroundPaint);
+            drawSectionsBackgrounds(canvas);
+            return;
+        }
+        // VelvetGram end
         switch (drawingMode) {
             case FULL_BACKGROUND:
                 canvas.drawRect(0.0f, 0.0f, parent.getWidth(), parent.getHeight(), backgroundPaint);

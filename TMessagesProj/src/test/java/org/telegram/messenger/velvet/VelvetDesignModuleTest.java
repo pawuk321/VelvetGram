@@ -422,6 +422,34 @@ public class VelvetDesignModuleTest {
         int rimLight = VelvetColorMath.computeGlassRimColor(0xFF8B5CF6, false, 0.8f);
         assertTrue(VelvetColorMath.alpha(rimDark) > 20);
         assertTrue(VelvetColorMath.alpha(rimLight) > 40);
+
+        // Incoming glass bubbles are translucent frosted glass across dark, AMOLED, and light
+        int inDark = VelvetColorMath.computeGlassBubbleInFill(0xFF1F2230, 0xFF8B5CF6, true, false, 0.8f);
+        int inAmoled = VelvetColorMath.computeGlassBubbleInFill(0xFF121218, 0xFF8B5CF6, true, true, 0.8f);
+        int inLight = VelvetColorMath.computeGlassBubbleInFill(0xFFFFFFFF, 0xFF8B5CF6, false, false, 0.8f);
+        assertTrue(VelvetColorMath.alpha(inDark) < 235 && VelvetColorMath.alpha(inDark) > 170);
+        assertTrue(VelvetColorMath.alpha(inAmoled) < 235 && VelvetColorMath.alpha(inAmoled) > 170);
+        assertTrue(VelvetColorMath.alpha(inLight) < 245 && VelvetColorMath.alpha(inLight) > 190);
+
+        // Floating glass islands: preserves 0/255 alpha, boosts faint Telegram dark strokes into crisp specular rims
+        assertEquals(0x00123456, VelvetColorMath.computeFloatingGlassBackground(0x00123456, 0xFF8B5CF6, true, false, 0.8f));
+        assertEquals(0xFF123456, VelvetColorMath.computeFloatingGlassBackground(0xFF123456, 0xFF8B5CF6, true, false, 0.8f));
+        int floatingDark = VelvetColorMath.computeFloatingGlassBackground(0xD91E202C, 0xFF8B5CF6, true, false, 0.8f);
+        assertTrue(VelvetColorMath.alpha(floatingDark) >= 128 && VelvetColorMath.alpha(floatingDark) <= 220);
+
+        assertEquals(0, VelvetColorMath.computeFloatingGlassStrokeTop(0, 0xFF8B5CF6, true, 0.8f));
+        assertEquals(0, VelvetColorMath.computeFloatingGlassStrokeBottom(0, true, 0.8f));
+        int boostedTopDark = VelvetColorMath.computeFloatingGlassStrokeTop(0x06FFFFFF, 0xFF8B5CF6, true, 0.8f);
+        int boostedBottomDark = VelvetColorMath.computeFloatingGlassStrokeBottom(0x11FFFFFF, true, 0.8f);
+        assertTrue("Expected boosted dark top specular stroke >= 70, got " + VelvetColorMath.alpha(boostedTopDark),
+                VelvetColorMath.alpha(boostedTopDark) >= 70);
+        assertTrue(VelvetColorMath.alpha(boostedBottomDark) >= 24);
+
+        // Synthetic menu/bulletin glass rim from minimal non-zero seed (0x01FFFFFF) also produces crisp specular stroke
+        int syntheticMenuTop = VelvetColorMath.computeFloatingGlassStrokeTop(0x01FFFFFF, 0xFF10B981, true, 0.78f);
+        int syntheticMenuBottom = VelvetColorMath.computeFloatingGlassStrokeBottom(0x01FFFFFF, true, 0.78f);
+        assertTrue(VelvetColorMath.alpha(syntheticMenuTop) >= 70);
+        assertTrue(VelvetColorMath.alpha(syntheticMenuBottom) >= 24);
     }
 
     @Test

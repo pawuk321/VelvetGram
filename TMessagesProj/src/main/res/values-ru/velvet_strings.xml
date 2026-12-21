@@ -12,6 +12,7 @@
     <string name="VelvetPreviewIncoming">VelvetGram Liquid Glass летает без лагов</string>
     <string name="VelvetPreviewOutgoing">Нативный рендер 120 Гц, без плагинов</string>
     <string name="VelvetPreviewTapHint">Нажмите на карточку для теста пружины...</string>
+    <string name="VelvetPreviewToday">Сегодня</string>
 
     <string name="VelvetPresetNoir">Velvet Noir</string>
     <string name="VelvetPresetAmethyst">Аметист Стекло</string>
@@ -49,6 +50,7 @@
     <string name="VelvetAnimOff">Выкл</string>
     <string name="VelvetAnimSubtle">Деликатная</string>
     <string name="VelvetAnimSpring">Velvet Пружина</string>
+    <string name="VelvetAnimSpringShort">Velvet</string>
     <string name="VelvetAnimBouncy">Упругая</string>
 
     <string name="VelvetSectionPerks">Локальный Premium и бонусы</string>
@@ -81,6 +83,7 @@
     <string name="VelvetGhostMasterDesc">Полная невидимость в чатах, историях и статусе «в сети»</string>
     <string name="VelvetGhostStatusOn">Режим призрака АКТИВЕН — вы невидимы</string>
     <string name="VelvetGhostStatusOff">Режим призрака ВЫКЛЮЧЕН — обычный режим</string>
+    <string name="VelvetGhostLiveStatus">Ваш реальный статус: %1$s</string>
     <string name="VelvetGhostSectionStealth">Параметры невидимости</string>
     <string name="VelvetGhostDontReadMsg">Не читать сообщения</string>
     <string name="VelvetGhostDontReadMsgDesc">Блокирует отправку статуса прочтения в чатах, каналах, группах и для голосовых</string>

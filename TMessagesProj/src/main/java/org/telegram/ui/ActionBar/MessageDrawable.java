@@ -591,7 +591,16 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        // VelvetGram start
+        final boolean velvetLiquidBubble = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                && paintToUse == null
+                && paint.getStyle() == Paint.Style.FILL
+                && !renderingBackgroundCache
+                && currentType != TYPE_PREVIEW
+                && overrideColor == null
+                && !isCompact();
+        // VelvetGram end
+        if (!velvetLiquidBubble && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -640,7 +649,9 @@ public class MessageDrawable extends Drawable {
         boolean invalidatePath;
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
-            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            // VelvetGram start
+            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop, isOut, isTopNear, isBottomNear, botButtonsBottom, currentType, rad);
+            // VelvetGram end
         } else {
             path = this.path;
             invalidatePath = true;
@@ -649,12 +660,38 @@ public class MessageDrawable extends Drawable {
             generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, paintToUse != null);
         }
 
-        canvas.drawPath(path, p);
+        // VelvetGram start
+        if (velvetLiquidBubble && !isOut && gradientShader == null) {
+            int savedColor = p.getColor();
+            boolean isDark = Theme.isCurrentThemeDark();
+            boolean amoled = isDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;
+            int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                    ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                    : Theme.getColor(Theme.key_chats_actionBackground);
+            float intensity = org.telegram.messenger.velvet.VelvetRadiusHelper.getBlurIntensityFraction();
+            int glassIn = isSelected
+                    ? ColorUtils.setAlphaComponent(savedColor, Math.round((isDark ? 236 : 244) - 24 * intensity))
+                    : org.telegram.messenger.velvet.VelvetColorMath.computeGlassBubbleInFill(
+                            savedColor, accent, isDark, amoled, intensity
+                    );
+            int finalAlpha = Math.round(Color.alpha(glassIn) * (alpha / 255f));
+            p.setColor(ColorUtils.setAlphaComponent(glassIn, finalAlpha));
+            canvas.drawPath(path, p);
+            p.setColor(savedColor);
+        } else {
+            canvas.drawPath(path, p);
+        }
+        // VelvetGram end
         if (gradientShader != null && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));
             canvas.drawPath(path, selectedPaint);
         }
+        // VelvetGram start
+        if (velvetLiquidBubble) {
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassBubbleOverlay(canvas, path, bounds, isOut, alpha);
+        }
+        // VelvetGram end
     }
 
     public Path makePath() {
@@ -693,7 +730,9 @@ public class MessageDrawable extends Drawable {
         boolean invalidatePath;
         if (pathDrawCacheParams != null) {
             path = pathDrawCacheParams.path;
-            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop);
+            // VelvetGram start
+            invalidatePath = pathDrawCacheParams.invalidatePath(bounds, drawFullBottom, drawFullTop, isOut, isTopNear, isBottomNear, botButtonsBottom, currentType, rad);
+            // VelvetGram end
         } else {
             path = this.path;
             invalidatePath = true;
@@ -895,6 +934,32 @@ public class MessageDrawable extends Drawable {
         Rect lastRect = new Rect();
         boolean lastDrawFullTop;
         boolean lastDrawFullBottom;
+        // VelvetGram start
+        boolean lastIsOut;
+        boolean lastTopNear;
+        boolean lastBottomNear;
+        boolean lastBotButtons;
+        int lastType = -1;
+        int lastRad = -1;
+
+        public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop,
+                boolean isOut, boolean topNear, boolean bottomNear, boolean botButtons, int type, int rad) {
+            boolean invalidate = invalidatePath(bounds, drawFullBottom, drawFullTop)
+                    || lastIsOut != isOut
+                    || lastTopNear != topNear
+                    || lastBottomNear != bottomNear
+                    || lastBotButtons != botButtons
+                    || lastType != type
+                    || lastRad != rad;
+            lastIsOut = isOut;
+            lastTopNear = topNear;
+            lastBottomNear = bottomNear;
+            lastBotButtons = botButtons;
+            lastType = type;
+            lastRad = rad;
+            return invalidate;
+        }
+        // VelvetGram end
 
         public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop) {
             boolean invalidate = lastRect.isEmpty() || lastRect.top != bounds.top || lastRect.bottom != bounds.bottom || lastRect.right != bounds.right || lastRect.left != bounds.left || lastDrawFullTop != drawFullTop || lastDrawFullBottom != drawFullBottom || !drawFullTop || !drawFullBottom;

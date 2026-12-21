@@ -3924,6 +3924,15 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             if (hasGradientService() && darkenBackgroundPaint.getAlpha() > 0) {
                 canvas.drawPath(backgroundPath, darkenBackgroundPaint);
             }
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && !backgroundPath.isEmpty()) {
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassPillRim(
+                        canvas,
+                        backgroundPath,
+                        getAlpha() * floatingAlpha
+                );
+            }
+            // VelvetGram end
             if (dimAmount > 0) {
                 int wasAlpha = dimPaint.getAlpha();
                 if (fromParent) {

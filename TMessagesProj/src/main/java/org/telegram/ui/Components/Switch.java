@@ -381,6 +381,23 @@ public class Switch extends View implements Theme.Colorable {
         if (getVisibility() != VISIBLE) {
             return;
         }
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                && overrideColorProgress == 0
+                && drawIconType == 0
+                && iconDrawable == null) {
+            int activeColor = processColor(Theme.getColor(trackCheckedColorKey, resourcesProvider));
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawIosGlassSwitch(
+                    canvas,
+                    getMeasuredWidth(),
+                    getMeasuredHeight(),
+                    progress,
+                    activeColor,
+                    Theme.isCurrentThemeDark()
+            );
+            return;
+        }
+        // VelvetGram end
 
         int width = AndroidUtilities.dp(31);
         int thumb = AndroidUtilities.dp(20);

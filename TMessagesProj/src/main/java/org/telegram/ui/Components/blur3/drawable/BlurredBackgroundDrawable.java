@@ -325,12 +325,30 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
         }
 
         backgroundColor = colorProvider.getBackgroundColor();
-        // VelvetGram start
-        backgroundColor = org.telegram.messenger.velvet.VelvetRadiusHelper.adjustGlassBackgroundAlpha(backgroundColor);
-        // VelvetGram end
         shadowColor = colorProvider.getShadowColor();
         strokeColorTop = colorProvider.getStrokeColorTop();
         strokeColorBottom = colorProvider.getStrokeColorBottom();
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+            boolean velvetDark = Theme.isCurrentThemeDark();
+            boolean velvetAmoled = velvetDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;
+            int velvetAccent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                    ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                    : Theme.getColor(Theme.key_chats_actionBackground);
+            float velvetIntensity = org.telegram.messenger.velvet.VelvetRadiusHelper.getBlurIntensityFraction();
+            backgroundColor = org.telegram.messenger.velvet.VelvetColorMath.computeFloatingGlassBackground(
+                    backgroundColor, velvetAccent, velvetDark, velvetAmoled, velvetIntensity
+            );
+            strokeColorTop = org.telegram.messenger.velvet.VelvetColorMath.computeFloatingGlassStrokeTop(
+                    strokeColorTop, velvetAccent, velvetDark, velvetIntensity
+            );
+            strokeColorBottom = org.telegram.messenger.velvet.VelvetColorMath.computeFloatingGlassStrokeBottom(
+                    strokeColorBottom, velvetDark, velvetIntensity
+            );
+        } else {
+            backgroundColor = org.telegram.messenger.velvet.VelvetRadiusHelper.adjustGlassBackgroundAlpha(backgroundColor);
+        }
+        // VelvetGram end
         // the outline and the shadow may follow the theme too (e.g. compact mode's glass)
         outlineShadowColor = colorProvider.getOutlineShadowColor();
         outlineColor = colorProvider.getOutlineColor();
@@ -392,14 +410,46 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
             return rim;
         }
         if (rimFromColors == null) {
+            // VelvetGram start
+            float topW = boundProps.strokeWidthTop;
+            float botW = boundProps.strokeWidthBottom;
+            int effTopColor = strokeColorTop;
+            int effBotColor = strokeColorBottom;
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                int bgAlpha = Color.alpha(backgroundColor);
+                if (outlineColor == 0 && bgAlpha > 0 && bgAlpha < 255) {
+                    if (effTopColor == 0 && topW > 0f) {
+                        boolean velvetDark = Theme.isCurrentThemeDark();
+                        int velvetAccent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                                ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                                : Theme.getColor(Theme.key_chats_actionBackground);
+                        float velvetIntensity = org.telegram.messenger.velvet.VelvetRadiusHelper.getBlurIntensityFraction();
+                        effTopColor = org.telegram.messenger.velvet.VelvetColorMath.computeFloatingGlassStrokeTop(
+                                0x01FFFFFF, velvetAccent, velvetDark, velvetIntensity
+                        );
+                        if (effBotColor == 0 && botW > 0f) {
+                            effBotColor = org.telegram.messenger.velvet.VelvetColorMath.computeFloatingGlassStrokeBottom(
+                                    0x01FFFFFF, velvetDark, velvetIntensity
+                            );
+                        }
+                    }
+                }
+                if (effTopColor != 0 && topW > 0f && topW < dpf2(0.85f)) {
+                    topW = dpf2(0.85f);
+                }
+                if (effBotColor != 0 && botW > 0f && botW < dpf2(0.65f)) {
+                    botW = dpf2(0.65f);
+                }
+            }
+            // VelvetGram end
             rimFromColors = evenRim
                 ? GlassRim.evenOf(
-                    boundProps.strokeWidthTop, strokeColorTop,
-                    boundProps.strokeWidthBottom, strokeColorBottom,
+                    topW, effTopColor,
+                    botW, effBotColor,
                     outlineWidth, outlineColor)
                 : GlassRim.of(lightAngle,
-                    boundProps.strokeWidthTop, strokeColorTop,
-                    boundProps.strokeWidthBottom, strokeColorBottom,
+                    topW, effTopColor,
+                    botW, effBotColor,
                     outlineWidth, outlineColor);
         }
         return rimFromColors;
@@ -407,6 +457,14 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     private void drawRim(Canvas canvas, float alpha) {
         final Rect r = boundProps.boundsWithPadding;
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                && !boundProps.hasArrow()
+                && Color.alpha(backgroundColor) > 0
+                && Color.alpha(backgroundColor) < 255) {
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawFloatingIslandSheen(canvas, r, boundProps.radii, alpha);
+        }
+        // VelvetGram end
         if (boundProps.hasArrow()) {
             rimRenderer.drawPath(canvas, boundProps.path, boundProps.shapeKey, r.left, r.top, r.right, r.bottom, getRim(), alpha);
         } else {

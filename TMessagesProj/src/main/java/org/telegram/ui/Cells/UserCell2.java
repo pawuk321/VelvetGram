@@ -281,7 +281,11 @@ public class UserCell2 extends FrameLayout implements Theme.Colorable {
                     statusTextView.setText(LocaleController.getString(R.string.BotStatusCantRead));
                 }
             } else {
-                if (currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId() || currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime() || MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(currentUser.id)) {
+                // VelvetGram start
+                boolean velvetSelfGhost = currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId()
+                        && org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen();
+                if (!velvetSelfGhost && (currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId() || currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime() || MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(currentUser.id))) {
+                // VelvetGram end
                     statusTextView.setTextColor(statusOnlineColor);
                     statusTextView.setText(LocaleController.getString(R.string.Online));
                 } else {

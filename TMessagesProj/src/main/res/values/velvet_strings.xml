@@ -12,6 +12,7 @@
     <string name="VelvetPreviewIncoming">VelvetGram Liquid Glass feels silky fast</string>
     <string name="VelvetPreviewOutgoing">Zero plugin lag, pure native 120Hz</string>
     <string name="VelvetPreviewTapHint">Tap card to preview spring physics...</string>
+    <string name="VelvetPreviewToday">Today</string>
 
     <string name="VelvetPresetNoir">Velvet Noir</string>
     <string name="VelvetPresetAmethyst">Amethyst Glass</string>
@@ -49,6 +50,7 @@
     <string name="VelvetAnimOff">Off</string>
     <string name="VelvetAnimSubtle">Subtle</string>
     <string name="VelvetAnimSpring">Velvet Spring</string>
+    <string name="VelvetAnimSpringShort">Velvet</string>
     <string name="VelvetAnimBouncy">Bouncy</string>
 
     <string name="VelvetSectionPerks">Local Premium &amp; Perks</string>
@@ -81,6 +83,7 @@
     <string name="VelvetGhostMasterDesc">Stay completely invisible across chats, stories, and online status</string>
     <string name="VelvetGhostStatusOn">Ghost Mode is ACTIVE — you are invisible</string>
     <string name="VelvetGhostStatusOff">Ghost Mode is OFF — normal visibility</string>
+    <string name="VelvetGhostLiveStatus">Your real status: %1$s</string>
     <string name="VelvetGhostSectionStealth">Stealth Protections</string>
     <string name="VelvetGhostDontReadMsg">Don\'t Read Messages</string>
     <string name="VelvetGhostDontReadMsgDesc">Block read receipts for chats, channels, groups, and voice/video messages</string>

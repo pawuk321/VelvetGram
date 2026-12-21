@@ -12414,8 +12414,31 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
+                    } else if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
+                        // VelvetGram start
+                        org.telegram.messenger.velvet.VelvetGhostEngine.refreshSelfStatusFromServer(currentAccount, false);
+                        isOnline[0] = false;
+                        newString2 = LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null);
+                        if (onlineTextView != null && !mediaHeaderVisible) {
+                            int key = isOnline[0] && peerColor == null ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;
+                            onlineTextView.setTag(key);
+                            if (!isPulledDown) {
+                                onlineTextView.setTextColor(applyPeerColor(getThemedColor(key), true, isOnline[0]));
+                            }
+                        }
+                        // VelvetGram end
                     } else {
                         newString2 = LocaleController.getString(R.string.Online);
+                        // VelvetGram start
+                        isOnline[0] = true;
+                        if (onlineTextView != null && !mediaHeaderVisible) {
+                            int key = peerColor == null ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;
+                            onlineTextView.setTag(key);
+                            if (!isPulledDown) {
+                                onlineTextView.setTextColor(applyPeerColor(getThemedColor(key), true, true));
+                            }
+                        }
+                        // VelvetGram end
                     }
                 }
             } else if (user.id == UserObject.VERIFY) {
@@ -12570,8 +12593,24 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     // the status is hidden over the fallback photo, which the description explains
                     if (userInfo != null && userInfo.stars_rating != null && userInfo.stars_rating.stars < 0) {
                         newString2 = getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT);
+                    } else if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
+                        // VelvetGram start
+                        org.telegram.messenger.velvet.VelvetGhostEngine.refreshSelfStatusFromServer(currentAccount, false);
+                        isOnline[0] = false;
+                        newString2 = LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null);
+                        // VelvetGram end
                     } else {
                         newString2 = LocaleController.getString(R.string.Online);
+                        // VelvetGram start
+                        isOnline[0] = true;
+                        if (onlineTextView != null && !mediaHeaderVisible) {
+                            int key = peerColor == null ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;
+                            onlineTextView.setTag(key);
+                            if (!isPulledDown) {
+                                onlineTextView.setTextColor(applyPeerColor(getThemedColor(key), true, true));
+                            }
+                        }
+                        // VelvetGram end
                     }
                 }
                 photoDescriptionText = LocaleController.getString(R.string.FallbackTooltip);

@@ -221,10 +221,10 @@ public final class VelvetColorMath {
         int out2;
         int out3;
         if (isDark) {
-            int darkAnchor = amoled ? 0xFF12101A : 0xFF1A1826;
-            out1 = blend(accent, darkAnchor, amoled ? 0.34f : 0.28f);
-            out2 = blend(shiftGradientTone(accent, true), darkAnchor, amoled ? 0.30f : 0.24f);
-            out3 = blend(shiftGradientTone(accent, false), darkAnchor, amoled ? 0.36f : 0.30f);
+            int darkAnchor = amoled ? 0xFF120F1F : 0xFF18132B;
+            out1 = blend(accent, darkAnchor, amoled ? 0.14f : 0.08f);
+            out2 = blend(shiftGradientTone(accent, false), darkAnchor, amoled ? 0.28f : 0.22f);
+            out3 = blend(shiftGradientTone(accent, true), darkAnchor, amoled ? 0.22f : 0.16f);
         } else {
             out1 = blend(accent, 0xFFFFFFFF, 0.78f);
             out2 = blend(shiftGradientTone(accent, true), 0xFFFFFFFF, 0.76f);
@@ -424,47 +424,130 @@ public final class VelvetColorMath {
     }
 
     /**
-     * Computes Liquid Glass card fill color by subtly tinting the base surface toward the accent
-     * and adjusting translucency according to {@code intensityFraction} in [0, 1].
+     * Computes Liquid Glass card fill color by subtly tinting the base surface toward obsidian glass
+     * and the active accent, adjusting translucency according to {@code intensityFraction} in [0, 1].
      */
     public static int computeGlassCardFill(int baseSurface, int accent, boolean isDark, boolean amoled, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
         int base = opaque(baseSurface);
         int tinted;
         if (amoled) {
-            tinted = blend(0xFF0A0A12, opaque(accent), 0.07f * t);
+            tinted = blend(0xFF10101A, opaque(accent), 0.06f * t);
         } else if (isDark) {
-            tinted = blend(base, opaque(accent), 0.08f * t);
+            int glassDark = blend(base, 0xFF181824, 0.65f);
+            tinted = blend(glassDark, opaque(accent), 0.06f * t);
         } else {
-            tinted = blend(base, 0xFFFFFFFF, 0.28f * t);
-            tinted = blend(tinted, opaque(accent), 0.045f * t);
+            tinted = blend(base, 0xFFFFFFFF, 0.32f * t);
+            tinted = blend(tinted, opaque(accent), 0.04f * t);
         }
         int alpha = amoled
-                ? Math.round(238 - 32 * t)
-                : (isDark ? Math.round(236 - 42 * t) : Math.round(244 - 36 * t));
+                ? Math.round(224 - 36 * t)
+                : (isDark ? Math.round(218 - 42 * t) : Math.round(238 - 36 * t));
         return withAlpha(tinted, alpha);
     }
 
     /**
-     * Top specular highlight color for Liquid Glass surfaces.
+     * Top specular highlight color for Liquid Glass surfaces (crisp iOS glass gloss, never muddy).
      */
     public static int computeGlassSpecularTop(boolean isDark, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
-        int alpha = isDark ? Math.round(20 + 26 * t) : Math.round(75 + 75 * t);
+        int alpha = isDark ? Math.round(12 + 16 * t) : Math.round(52 + 48 * t);
         return withAlpha(0xFFFFFFFF, alpha);
     }
 
     /**
-     * Rim border color for Liquid Glass surfaces (crisp top-lit hairline).
+     * Rim border color for Liquid Glass surfaces (crisp top-lit hairline matching iOS 26 glass).
      */
     public static int computeGlassRimColor(int accent, boolean isDark, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
         if (isDark) {
-            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.22f);
-            return withAlpha(mixed, Math.round(32 + 44 * t));
+            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.14f);
+            return withAlpha(mixed, Math.round(42 + 40 * t));
         } else {
-            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.30f);
-            return withAlpha(mixed, Math.round(64 + 66 * t));
+            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.22f);
+            return withAlpha(mixed, Math.round(80 + 70 * t));
+        }
+    }
+
+    /**
+     * Frosted Liquid Glass fill for incoming chat message bubbles.
+     */
+    public static int computeGlassBubbleInFill(int baseBubble, int accent, boolean isDark, boolean amoled, float intensityFraction) {
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        if (isDark) {
+            int glassBase = amoled ? 0xFF12131E : 0xFF1A1B28;
+            int blended = blend(opaque(baseBubble), glassBase, 0.60f);
+            int tinted = blend(blended, opaque(accent), 0.055f * t);
+            int alpha = Math.round(226 - 38 * t);
+            return withAlpha(tinted, alpha);
+        } else {
+            int tinted = blend(opaque(baseBubble), 0xFFFFFFFF, 0.25f * t);
+            int alpha = Math.round(238 - 28 * t);
+            return withAlpha(tinted, alpha);
+        }
+    }
+
+    /**
+     * Enhances floating Telegram glass island fills (top chat header, composer pill, bottom dock, search bar)
+     * with authentic iPhone Liquid Glass translucency and deep obsidian/frosted tone.
+     */
+    public static int computeFloatingGlassBackground(int baseBg, int accent, boolean isDark, boolean amoled, float intensityFraction) {
+        int baseAlpha = alpha(baseBg);
+        if (baseAlpha <= 0 || baseAlpha >= 255) {
+            return baseBg;
+        }
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        int rgb;
+        int targetAlpha;
+        if (isDark) {
+            int glassAnchor = amoled ? 0xFF0E0F18 : 0xFF171824;
+            rgb = blend(opaque(baseBg), glassAnchor, 0.45f * t);
+            rgb = blend(rgb, opaque(accent), 0.05f * t);
+            // Target ~0.64-0.74 opacity at default 78% intensity so blurred backdrop clearly glows through
+            float scale = 1.06f - 0.30f * t;
+            targetAlpha = clampByte(Math.round(baseAlpha * scale));
+            targetAlpha = Math.max(128, Math.min(220, targetAlpha));
+        } else {
+            rgb = blend(opaque(baseBg), 0xFFFFFFFF, 0.18f * t);
+            float scale = 1.08f - 0.22f * t;
+            targetAlpha = clampByte(Math.round(baseAlpha * scale));
+            targetAlpha = Math.max(152, Math.min(236, targetAlpha));
+        }
+        return withAlpha(rgb, targetAlpha);
+    }
+
+    /**
+     * Luminous top-lit specular border color for floating iPhone Liquid Glass islands.
+     */
+    public static int computeFloatingGlassStrokeTop(int baseStrokeTop, int accent, boolean isDark, float intensityFraction) {
+        if (baseStrokeTop == 0) {
+            return 0;
+        }
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        if (isDark) {
+            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.12f);
+            int boostedAlpha = Math.max(alpha(baseStrokeTop), Math.round(48 + 44 * t));
+            return withAlpha(mixed, boostedAlpha);
+        } else {
+            int boostedAlpha = Math.max(alpha(baseStrokeTop), Math.round(180 + 75 * t));
+            return withAlpha(0xFFFFFFFF, boostedAlpha);
+        }
+    }
+
+    /**
+     * Subtle bottom reflection border color for floating iPhone Liquid Glass islands.
+     */
+    public static int computeFloatingGlassStrokeBottom(int baseStrokeBottom, boolean isDark, float intensityFraction) {
+        if (baseStrokeBottom == 0) {
+            return 0;
+        }
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        if (isDark) {
+            int boostedAlpha = Math.max(alpha(baseStrokeBottom), Math.round(16 + 22 * t));
+            return withAlpha(0xFFFFFFFF, boostedAlpha);
+        } else {
+            int boostedAlpha = Math.max(alpha(baseStrokeBottom), Math.round(110 + 70 * t));
+            return withAlpha(0xFFFFFFFF, boostedAlpha);
         }
     }
 }

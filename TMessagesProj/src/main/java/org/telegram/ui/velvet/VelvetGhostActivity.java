@@ -20,13 +20,16 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.velvet.VelvetAnimationEngine;
 import org.telegram.messenger.velvet.VelvetColorMath;
 import org.telegram.messenger.velvet.VelvetConfig;
 import org.telegram.messenger.velvet.VelvetGhostEngine;
 import org.telegram.messenger.velvet.VelvetThemeEngine;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -77,6 +80,10 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
         VelvetConfig.loadConfig();
         updateRows();
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
+        getNotificationCenter().addObserver(this, NotificationCenter.updateInterfaces);
+        if (VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
+            VelvetGhostEngine.refreshSelfStatusFromServer(currentAccount, false);
+        }
         return true;
     }
 
@@ -84,11 +91,15 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
+        getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        if (VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
+            VelvetGhostEngine.refreshSelfStatusFromServer(currentAccount, false);
+        }
         if (listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }
@@ -98,15 +109,16 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.didSetNewTheme) {
             if (fragmentView != null) {
-                fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+                fragmentView.invalidate();
             }
-            if (actionBar != null) {
-                actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
-                actionBar.setTitleColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
-                actionBar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon), false);
-            }
+            VelvetGlassWidgets.styleGlassActionBar(actionBar, getParentActivity());
             if (listAdapter != null) {
                 listAdapter.notifyDataSetChanged();
+            }
+        } else if (id == NotificationCenter.updateInterfaces) {
+            int mask = (args != null && args.length > 0 && args[0] instanceof Integer) ? (Integer) args[0] : 0;
+            if ((mask & MessagesController.UPDATE_MASK_STATUS) != 0 && listAdapter != null) {
+                listAdapter.notifyItemChanged(bannerRow);
             }
         }
     }
@@ -138,6 +150,7 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         actionBar.setTitle(LocaleController.getString(R.string.VelvetGhostTitle));
+        VelvetGlassWidgets.styleGlassActionBar(actionBar, context);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -147,8 +160,7 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
             }
         });
 
-        FrameLayout frameLayout = new FrameLayout(context);
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        VelvetGlassWidgets.AmbientFrameLayout frameLayout = new VelvetGlassWidgets.AmbientFrameLayout(context);
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);
@@ -186,6 +198,7 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
                 if (VelvetConfig.ghostModeEnabled && VelvetConfig.ghostDontSendOnline) {
                     VelvetGhostEngine.sendOfflineStatusNow(currentAccount);
                 }
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_STATUS);
             } else if (position == dontSendTypingRow) {
                 VelvetConfig.ghostDontSendTyping = !VelvetConfig.ghostDontSendTyping;
                 saveAndUpdateCheck(view, VelvetConfig.ghostDontSendTyping);
@@ -195,13 +208,6 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
             } else if (position == readOnSendRow) {
                 VelvetConfig.ghostReadOnSend = !VelvetConfig.ghostReadOnSend;
                 saveAndUpdateCheck(view, VelvetConfig.ghostReadOnSend);
-            } else if (position == resetRow) {
-                VelvetConfig.resetGhostDefaults();
-                listAdapter.notifyDataSetChanged();
-                BulletinFactory.of(this).createSimpleBulletin(
-                        R.raw.done,
-                        LocaleController.getString(R.string.VelvetGhostResetDone)
-                ).show();
             }
         });
 
@@ -239,8 +245,7 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
                     || pos == dontSendOnlineRow
                     || pos == dontSendTypingRow
                     || pos == offlineAfterSendRow
-                    || pos == readOnSendRow
-                    || pos == resetRow;
+                    || pos == readOnSendRow;
         }
 
         @Override
@@ -273,7 +278,8 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
                     view.setBackgroundColor(Color.TRANSPARENT);
                     break;
                 case VIEW_TYPE_SETTINGS:
-                    view = new TextSettingsCell(mContext);
+                    view = new VelvetGlassWidgets.DangerGlassButtonCell(mContext);
+                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     view.setBackgroundColor(Color.TRANSPARENT);
                     break;
                 case VIEW_TYPE_SHADOW:
@@ -299,7 +305,7 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
             int viewType = holder.getItemViewType();
             if (viewType == VIEW_TYPE_BANNER) {
-                ((GhostStatusBanner) holder.itemView).refresh();
+                ((GhostStatusBanner) holder.itemView).refresh(currentAccount);
             } else if (viewType == VIEW_TYPE_HEADER) {
                 HeaderCell cell = (HeaderCell) holder.itemView;
                 cell.setBackgroundColor(Color.TRANSPARENT);
@@ -310,10 +316,18 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
                     cell.setText(LocaleController.getString(R.string.VelvetGhostSectionBehavior));
                 }
             } else if (viewType == VIEW_TYPE_SETTINGS) {
-                TextSettingsCell cell = (TextSettingsCell) holder.itemView;
-                cell.setBackgroundColor(Color.TRANSPARENT);
-                cell.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
-                cell.setText(LocaleController.getString(R.string.VelvetGhostReset), false);
+                ((VelvetGlassWidgets.DangerGlassButtonCell) holder.itemView).bind(
+                        LocaleController.getString(R.string.VelvetGhostReset),
+                        v -> {
+                            VelvetConfig.resetGhostDefaults();
+                            listAdapter.notifyDataSetChanged();
+                            getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_STATUS);
+                            BulletinFactory.of(VelvetGhostActivity.this).createSimpleBulletin(
+                                    R.raw.done,
+                                    LocaleController.getString(R.string.VelvetGhostResetDone)
+                            ).show();
+                        }
+                );
             } else if (viewType == VIEW_TYPE_CHECK) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
                 cell.setBackgroundColor(Color.TRANSPARENT);
@@ -382,12 +396,13 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
     }
 
     /**
-     * Liquid-glass status card showing live Ghost Mode state at the top of Ghost settings.
+     * Liquid-glass status card showing live Ghost Mode state and real Telegram last-seen timestamp.
      */
     private static class GhostStatusBanner extends FrameLayout {
         private final LinearLayout card;
         private final ImageView icon;
         private final TextView title;
+        private final TextView subtitle;
 
         GhostStatusBanner(Context context) {
             super(context);
@@ -403,15 +418,21 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
             icon.setImageResource(R.drawable.msg_stories_stealth);
             card.addView(icon, LayoutHelper.createLinear(28, 28, 0, 0, 14, 0));
 
+            LinearLayout textCol = new LinearLayout(context);
+            textCol.setOrientation(LinearLayout.VERTICAL);
+            card.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+
             title = new TextView(context);
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             title.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
-            card.addView(title, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            textCol.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            refresh();
+            subtitle = new TextView(context);
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            textCol.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
         }
 
-        void refresh() {
+        void refresh(int account) {
             boolean active = VelvetConfig.ghostModeEnabled;
             boolean isDark = Theme.isCurrentThemeDark();
             int accent = VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark);
@@ -420,19 +441,37 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(VelvetConfig.cardRadiusDp));
             if (active) {
-                bg.setColor(accent);
-                bg.setStroke(dp(1), VelvetColorMath.withAlpha(0xFFFFFFFF, 96));
+                bg.setColor(VelvetColorMath.withAlpha(accent, isDark ? 215 : 235));
+                bg.setStroke(dp(1), VelvetColorMath.withAlpha(0xFFFFFFFF, 110));
                 icon.setColorFilter(textOnAccent);
                 title.setTextColor(textOnAccent);
                 title.setText(LocaleController.getString(R.string.VelvetGhostStatusOn));
+
+                TLRPC.User self = null;
+                try {
+                    long selfId = UserConfig.getInstance(account).getClientUserId();
+                    self = MessagesController.getInstance(account).getUser(selfId);
+                    if (self == null) {
+                        self = UserConfig.getInstance(account).getCurrentUser();
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (self != null && VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
+                    String statusStr = LocaleController.formatUserStatus(account, self);
+                    subtitle.setText(LocaleController.formatString(R.string.VelvetGhostLiveStatus, statusStr));
+                    subtitle.setTextColor(VelvetColorMath.withAlpha(textOnAccent, 215));
+                    subtitle.setVisibility(VISIBLE);
+                } else {
+                    subtitle.setVisibility(GONE);
+                }
             } else {
-                int surface = Theme.getColor(Theme.key_windowBackgroundWhite);
-                bg.setColor(VelvetColorMath.withAlpha(surface, isDark ? 215 : 235));
-                bg.setStroke(dp(1), VelvetColorMath.withAlpha(isDark ? 0xFFFFFFFF : accent, 42));
+                bg.setColor(isDark ? 0xB8181824 : 0xDCFFFFFF);
+                bg.setStroke(dp(1), isDark ? 0x38FFFFFF : 0x26000000);
                 int muted = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
                 icon.setColorFilter(muted);
                 title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 title.setText(LocaleController.getString(R.string.VelvetGhostStatusOff));
+                subtitle.setVisibility(GONE);
             }
             card.setBackground(bg);
         }

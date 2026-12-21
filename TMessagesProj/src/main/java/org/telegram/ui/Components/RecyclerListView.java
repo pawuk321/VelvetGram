@@ -3500,6 +3500,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             return;
         }
         if (!legacySections) {
+            // VelvetGram start
+            boolean velvetOwnCorners = ownSectionsBackground || org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            velvetAppliedLiquidGlass = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            // VelvetGram end
             bitmapSectionsItemDecoration = new BitmapSectionsItemDecoration(
                     this,
                     isSectionView,
@@ -3510,7 +3514,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     sectionTopPadding,
                     bitmapSectionsDrawBackground,
                     bitmapSectionsDrawingMode,
-                    ownSectionsBackground
+                    velvetOwnCorners
             );
             addItemDecoration(bitmapSectionsItemDecoration);
         } else {
@@ -3540,33 +3544,40 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     // VelvetGram start
     private boolean velvetDynamicCardRadius;
     private int velvetAppliedCardRadiusPx = -1;
+    private boolean velvetAppliedLiquidGlass;
     private boolean velvetPendingBitmapReinstall;
 
     private void syncVelvetCardRadius() {
-        if (!velvetDynamicCardRadius || drawSectionBackground == null) {
+        if (drawSectionBackground == null) {
             return;
         }
-        int desired = org.telegram.messenger.velvet.VelvetRadiusHelper.getCardRadiusPx();
-        if (velvetAppliedCardRadiusPx != desired) {
-            velvetAppliedCardRadiusPx = desired;
-            this.sectionRadius = desired;
-            if (this.sectionRadiusTop != null && this.sectionRadiusTop.length == 8) {
-                this.sectionRadiusTop[0] = desired;
-                this.sectionRadiusTop[1] = desired;
-                this.sectionRadiusTop[2] = desired;
-                this.sectionRadiusTop[3] = desired;
-            }
-            if (this.sectionRadiusBottom != null && this.sectionRadiusBottom.length == 8) {
-                this.sectionRadiusBottom[4] = desired;
-                this.sectionRadiusBottom[5] = desired;
-                this.sectionRadiusBottom[6] = desired;
-                this.sectionRadiusBottom[7] = desired;
+        boolean desiredGlass = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+        boolean glassChanged = velvetAppliedLiquidGlass != desiredGlass;
+        boolean radiusChanged = velvetDynamicCardRadius && velvetAppliedCardRadiusPx != org.telegram.messenger.velvet.VelvetRadiusHelper.getCardRadiusPx();
+        if (radiusChanged || (glassChanged && bitmapSectionsItemDecoration != null)) {
+            velvetAppliedLiquidGlass = desiredGlass;
+            if (radiusChanged) {
+                int desired = org.telegram.messenger.velvet.VelvetRadiusHelper.getCardRadiusPx();
+                velvetAppliedCardRadiusPx = desired;
+                this.sectionRadius = desired;
+                if (this.sectionRadiusTop != null && this.sectionRadiusTop.length == 8) {
+                    this.sectionRadiusTop[0] = desired;
+                    this.sectionRadiusTop[1] = desired;
+                    this.sectionRadiusTop[2] = desired;
+                    this.sectionRadiusTop[3] = desired;
+                }
+                if (this.sectionRadiusBottom != null && this.sectionRadiusBottom.length == 8) {
+                    this.sectionRadiusBottom[4] = desired;
+                    this.sectionRadiusBottom[5] = desired;
+                    this.sectionRadiusBottom[6] = desired;
+                    this.sectionRadiusBottom[7] = desired;
+                }
             }
             if (bitmapSectionsItemDecoration != null && !velvetPendingBitmapReinstall) {
                 velvetPendingBitmapReinstall = true;
                 post(() -> {
                     velvetPendingBitmapReinstall = false;
-                    if (velvetDynamicCardRadius && bitmapSectionsItemDecoration != null) {
+                    if (bitmapSectionsItemDecoration != null) {
                         installSectionsDecoration();
                         invalidateItemDecorations();
                     }

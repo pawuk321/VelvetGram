@@ -18227,6 +18227,11 @@ public class MessagesController extends BaseController implements NotificationCe
                         dbUsersStatus.add(toDbUser);
                         if (update.user_id == getUserConfig().getClientUserId()) {
                             getNotificationsController().setLastOnlineFromOtherDevice(update.status.expires);
+                            // VelvetGram start
+                            if (update.status instanceof TLRPC.TL_userStatusOffline && update.status.expires > 0) {
+                                org.telegram.messenger.velvet.VelvetGhostEngine.recordSelfOfflineSec(currentAccount, update.status.expires);
+                            }
+                            // VelvetGram end
                         }
                     } else if (baseUpdate instanceof TL_update.TL_updateMonoForumNoPaidException) {
                         TL_update.TL_updateMonoForumNoPaidException update = (TL_update.TL_updateMonoForumNoPaidException) baseUpdate;

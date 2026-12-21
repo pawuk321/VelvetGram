@@ -2969,7 +2969,12 @@ public class LocaleController {
                 user.status.expires = user.status.by_me ? -1002 : -102;
             }
         }
-        if (user != null && user.status != null && user.status.expires <= 0) {
+        // VelvetGram start
+        final boolean velvetSelfGhostOffline = user != null
+                && org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen()
+                && org.telegram.messenger.velvet.VelvetGhostEngine.isSelfUser(currentAccount, user);
+        // VelvetGram end
+        if (!velvetSelfGhostOffline && user != null && user.status != null && user.status.expires <= 0) {
             if (MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(user.id)) {
                 if (isOnline != null) {
                     isOnline[0] = true;
@@ -2977,26 +2982,38 @@ public class LocaleController {
                 return getString("Online", R.string.Online);
             }
         }
-        if (user == null || user.status == null || user.status.expires == 0 || UserObject.isDeleted(user) || user instanceof TLRPC.TL_userEmpty) {
+        if (user == null || (!velvetSelfGhostOffline && (user.status == null || user.status.expires == 0)) || UserObject.isDeleted(user) || user instanceof TLRPC.TL_userEmpty) {
             return getString("ALongTimeAgo", R.string.ALongTimeAgo);
         } else {
             int currentTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
-            if (user.status.expires > currentTime) {
+            // VelvetGram start
+            int effectiveExpires = velvetSelfGhostOffline
+                    ? org.telegram.messenger.velvet.VelvetGhostEngine.resolveEffectiveSelfStatusExpires(
+                            user.status,
+                            currentTime,
+                            org.telegram.messenger.velvet.VelvetGhostEngine.getLastKnownSelfOfflineSec(currentAccount),
+                            true)
+                    : user.status.expires;
+            if (effectiveExpires == 0) {
+                return getString("ALongTimeAgo", R.string.ALongTimeAgo);
+            }
+            // VelvetGram end
+            if (effectiveExpires > currentTime) {
                 if (isOnline != null) {
                     isOnline[0] = true;
                 }
                 return getString("Online", R.string.Online);
             } else {
-                if (user.status.expires == -1) {
+                if (effectiveExpires == -1) {
                     return getString("Invisible", R.string.Invisible);
-                } else if (user.status.expires == -100 || user.status.expires == -1000) {
+                } else if (effectiveExpires == -100 || effectiveExpires == -1000) {
                     return getString("Lately", R.string.Lately);
-                } else if (user.status.expires == -101 || user.status.expires == -1001) {
+                } else if (effectiveExpires == -101 || effectiveExpires == -1001) {
                     return getString("WithinAWeek", R.string.WithinAWeek);
-                } else if (user.status.expires == -102 || user.status.expires == -1002) {
+                } else if (effectiveExpires == -102 || effectiveExpires == -1002) {
                     return getString("WithinAMonth", R.string.WithinAMonth);
                 } else {
-                    return formatDateOnline(user.status.expires, madeShorter);
+                    return formatDateOnline(effectiveExpires, madeShorter);
                 }
             }
         }

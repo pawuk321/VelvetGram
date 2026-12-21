@@ -1,12 +1,18 @@
 package org.telegram.messenger.velvet;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.Vector;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stories;
+
+import java.util.ArrayList;
 
 /**
  * AyuGram-grade Ghost Mode engine for VelvetGram.
@@ -28,8 +34,11 @@ public final class VelvetGhostEngine {
         ALLOW_AND_SEND_OFFLINE
     }
 
+    private static final long SELF_STATUS_REFRESH_THROTTLE_MS = 15_000L;
     private static volatile long readOnSendBypassDialogId = 0L;
     private static volatile long readOnSendBypassUntilMs = 0L;
+    private static final long[] lastSelfStatusRefreshMs = new long[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final int[] lastKnownSelfOfflineSec = new int[UserConfig.MAX_ACCOUNT_COUNT];
 
     private VelvetGhostEngine() {
     }
@@ -52,6 +61,88 @@ public final class VelvetGhostEngine {
 
     public static boolean shouldForceOfflineLocally() {
         return VelvetConfig.ghostModeEnabled && VelvetConfig.ghostDontSendOnline;
+    }
+
+    /**
+     * When Ghost Mode hides online status, self profile & user cells must display the account's
+     * real last-seen timestamp from Telegram rather than hardcoding "Online".
+     */
+    public static boolean shouldShowRealSelfLastSeen() {
+        return shouldForceOfflineLocally();
+    }
+
+    public static boolean isSelfUser(int currentAccount, TLRPC.User user) {
+        if (user == null) {
+            return false;
+        }
+        try {
+            return user.self || user.id == UserConfig.getInstance(currentAccount).getClientUserId();
+        } catch (Throwable ignored) {
+            return user.self;
+        }
+    }
+
+    public static int getLastKnownSelfOfflineSec(int currentAccount) {
+        if (currentAccount < 0 || currentAccount >= lastKnownSelfOfflineSec.length) {
+            return 0;
+        }
+        return lastKnownSelfOfflineSec[currentAccount];
+    }
+
+    public static void recordSelfOfflineSec(int currentAccount, int wasOnlineSec) {
+        if (currentAccount >= 0 && currentAccount < lastKnownSelfOfflineSec.length && wasOnlineSec > 0) {
+            lastKnownSelfOfflineSec[currentAccount] = wasOnlineSec;
+        }
+    }
+
+    public static void clearSelfOfflineCache() {
+        for (int i = 0; i < lastKnownSelfOfflineSec.length; i++) {
+            lastKnownSelfOfflineSec[i] = 0;
+            lastSelfStatusRefreshMs[i] = 0L;
+        }
+    }
+
+    /**
+     * Pure-Java resolver for the effective {@code status.expires} timestamp of the current user
+     * under Ghost Mode. Never fabricates "Online" ({@code > currentTimeSec}) when Ghost Mode is
+     * hiding online presence; preserves authentic {@link TLRPC.TL_userStatusOffline} timestamps
+     * returned by Telegram servers.
+     */
+    public static int resolveEffectiveSelfStatusExpires(
+            TLRPC.UserStatus status,
+            int currentTimeSec,
+            int cachedOfflineSec,
+            boolean ghostForceOffline) {
+        if (status == null) {
+            if (ghostForceOffline && cachedOfflineSec > 0) {
+                return Math.min(cachedOfflineSec, currentTimeSec);
+            }
+            return 0;
+        }
+        if (!ghostForceOffline) {
+            return status.expires;
+        }
+        if (status instanceof TLRPC.TL_userStatusOffline && status.expires > 0) {
+            return Math.min(status.expires, currentTimeSec);
+        }
+        if (status.expires > currentTimeSec) {
+            if (cachedOfflineSec > 0) {
+                return Math.min(cachedOfflineSec, currentTimeSec);
+            }
+            return currentTimeSec;
+        }
+        if (status instanceof TLRPC.TL_userStatusOnline && status.expires > 0) {
+            // Expired online status from an earlier session: prefer exact cached was_online,
+            // otherwise preserve the real past expiry timestamp rather than fabricating "just now".
+            if (cachedOfflineSec > 0) {
+                return Math.min(cachedOfflineSec, currentTimeSec);
+            }
+            return status.expires;
+        }
+        if (status.expires == 0 && cachedOfflineSec > 0) {
+            return Math.min(cachedOfflineSec, currentTimeSec);
+        }
+        return status.expires;
     }
 
     /**
@@ -283,20 +374,92 @@ public final class VelvetGhostEngine {
     }
 
     /**
-     * Immediately notifies Telegram servers that this account is offline.
-     * Safe to invoke when enabling Ghost Mode or after sending a message.
+     * Fetches the current user's authentic server-side {@link TLRPC.UserStatus} ({@code was_online})
+     * via {@code users.getUsers(inputUserSelf)} without triggering online status.
      */
-    public static void sendOfflineStatusNow(int currentAccount) {
+    public static void refreshSelfStatusFromServer(int currentAccount, boolean force) {
+        if (currentAccount < 0 || currentAccount >= lastSelfStatusRefreshMs.length) {
+            return;
+        }
+        long nowMs = System.currentTimeMillis();
+        if (!force && nowMs - lastSelfStatusRefreshMs[currentAccount] < SELF_STATUS_REFRESH_THROTTLE_MS) {
+            return;
+        }
+        lastSelfStatusRefreshMs[currentAccount] = nowMs;
         try {
-            TL_account.updateStatus req = new TL_account.updateStatus();
-            req.offline = true;
-            ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
+            TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
+            req.id.add(new TLRPC.TL_inputUserSelf());
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
+                if (err != null || !(res instanceof Vector)) {
+                    return;
+                }
+                ArrayList<Object> objects = ((Vector) res).objects;
+                ArrayList<TLRPC.User> users = new ArrayList<>(1);
+                for (int i = 0; i < objects.size(); i++) {
+                    if (objects.get(i) instanceof TLRPC.User) {
+                        TLRPC.User self = (TLRPC.User) objects.get(i);
+                        if (self.status instanceof TLRPC.TL_userStatusOffline && self.status.expires > 0) {
+                            recordSelfOfflineSec(currentAccount, self.status.expires);
+                        }
+                        users.add(self);
+                    }
+                }
+                if (!users.isEmpty()) {
+                    MessagesController mc = MessagesController.getInstance(currentAccount);
+                    if (mc != null) {
+                        mc.putUsers(users, false);
+                    }
+                    notifySelfStatusChanged(currentAccount);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void notifySelfStatusChanged(int currentAccount) {
+        try {
+            AndroidUtilities.runOnUIThread(() -> {
+                NotificationCenter.getInstance(currentAccount)
+                        .postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_STATUS);
+            });
         } catch (Throwable ignored) {
         }
     }
 
     /**
-     * Toggles Ghost Mode on/off, persists config, and immediately pushes offline status when enabled.
+     * Immediately notifies Telegram servers that this account is offline and refreshes the real
+     * {@code was_online} timestamp from Telegram so self profile reflects the true last seen time.
+     */
+    public static void sendOfflineStatusNow(int currentAccount) {
+        try {
+            TL_account.updateStatus req = new TL_account.updateStatus();
+            req.offline = true;
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
+                if (err == null) {
+                    try {
+                        int serverNow = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+                        MessagesController mc = MessagesController.getInstance(currentAccount);
+                        long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
+                        TLRPC.User self = mc != null ? mc.getUser(selfId) : null;
+                        if (self != null && self.status != null && self.status.expires > serverNow) {
+                            TLRPC.TL_userStatusOffline offline = new TLRPC.TL_userStatusOffline();
+                            offline.expires = serverNow;
+                            self.status = offline;
+                            recordSelfOfflineSec(currentAccount, serverNow);
+                            notifySelfStatusChanged(currentAccount);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    refreshSelfStatusFromServer(currentAccount, true);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Toggles Ghost Mode on/off, persists config, immediately pushes offline status when enabled,
+     * and refreshes self profile status UI.
      */
     public static boolean toggleGhostMode(int currentAccount) {
         VelvetConfig.ghostModeEnabled = !VelvetConfig.ghostModeEnabled;
@@ -304,6 +467,7 @@ public final class VelvetGhostEngine {
         if (VelvetConfig.ghostModeEnabled && VelvetConfig.ghostDontSendOnline) {
             sendOfflineStatusNow(currentAccount);
         }
+        notifySelfStatusChanged(currentAccount);
         return VelvetConfig.ghostModeEnabled;
     }
 }

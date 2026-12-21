@@ -244,4 +244,58 @@ public class VelvetGhostEngineTest {
         readCh.channel = inputCh;
         assertEquals(-900L, VelvetGhostEngine.extractDialogIdFromReadRequest(readCh));
     }
+
+    @Test
+    public void selfGhostLastSeen_preservesRealOfflineAndNeverShowsOnlineWhenGhostForcesOffline() {
+        VelvetGhostEngine.clearSelfOfflineCache();
+        int now = 1_750_000_000;
+
+        // 1. Authentic server offline status (e.g., 2 hours ago) must be preserved verbatim
+        TLRPC.TL_userStatusOffline realOffline = new TLRPC.TL_userStatusOffline();
+        realOffline.expires = now - 7200;
+        assertEquals(now - 7200, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(realOffline, now, now - 60, true));
+
+        // 2. Stale local TL_userStatusOnline while Ghost Mode is forcing offline must NEVER stay > now
+        TLRPC.TL_userStatusOnline staleOnline = new TLRPC.TL_userStatusOnline();
+        staleOnline.expires = now + 300;
+        assertEquals(now - 900, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(staleOnline, now, now - 900, true));
+        assertEquals(now, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(staleOnline, now, 0, true));
+
+        // 3. When Ghost Mode is OFF, online status passes through normally
+        assertEquals(now + 300, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(staleOnline, now, now - 900, false));
+
+        // 4. Null status falls back to cached offline timestamp when Ghost Mode is ON, else 0
+        assertEquals(now - 500, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(null, now, now - 500, true));
+        assertEquals(0, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(null, now, 0, true));
+        assertEquals(0, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(null, now, now - 500, false));
+
+        // 5. Expired past TL_userStatusOnline (expires <= now, e.g. cold start after 5 hours)
+        //    must NEVER fabricate "just now" (now) when cache is empty; it must keep the real past timestamp!
+        TLRPC.TL_userStatusOnline expiredOnline = new TLRPC.TL_userStatusOnline();
+        expiredOnline.expires = now - 18_000;
+        assertEquals(now - 18_000, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(expiredOnline, now, 0, true));
+        // If server was_online is cached, exact cached was_online wins over expired online timestamp
+        assertEquals(now - 17_700, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(expiredOnline, now, now - 17_700, true));
+
+        // 6. TL_userStatusEmpty (expires == 0) falls back to cached offline timestamp when Ghost Mode is ON
+        TLRPC.TL_userStatusEmpty emptyStatus = new TLRPC.TL_userStatusEmpty();
+        emptyStatus.expires = 0;
+        assertEquals(now - 3600, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(emptyStatus, now, now - 3600, true));
+        assertEquals(0, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(emptyStatus, now, 0, true));
+
+        // 7. Special sentinel statuses (Recently = -100) are preserved
+        TLRPC.TL_userStatusRecently recently = new TLRPC.TL_userStatusRecently();
+        recently.expires = -100;
+        assertEquals(-100, VelvetGhostEngine.resolveEffectiveSelfStatusExpires(recently, now, 0, true));
+
+        // 8. Per-account cache bounds safety
+        VelvetGhostEngine.recordSelfOfflineSec(0, now - 120);
+        assertEquals(now - 120, VelvetGhostEngine.getLastKnownSelfOfflineSec(0));
+        VelvetGhostEngine.recordSelfOfflineSec(-1, now);
+        VelvetGhostEngine.recordSelfOfflineSec(99, now);
+        assertEquals(0, VelvetGhostEngine.getLastKnownSelfOfflineSec(-1));
+        assertEquals(0, VelvetGhostEngine.getLastKnownSelfOfflineSec(99));
+        VelvetGhostEngine.clearSelfOfflineCache();
+        assertEquals(0, VelvetGhostEngine.getLastKnownSelfOfflineSec(0));
+    }
 }

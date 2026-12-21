@@ -728,7 +728,16 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
                     statusTextView.setText(getString(R.string.BotStatusCantRead));
                 }
             } else {
-                if (currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId() || currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime() || MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(currentUser.id)) {
+                // VelvetGram start
+                boolean velvetSelfOnline = currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId()
+                        && !org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen();
+                boolean velvetUserOnline = velvetSelfOnline
+                        || (!(currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId()
+                                && org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen())
+                            && (currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime()
+                                || MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(currentUser.id)));
+                if (velvetUserOnline) {
+                // VelvetGram end
                     statusTextView.setTextColor(statusOnlineColor);
                     statusTextView.setText(getString(R.string.Online));
                 } else {

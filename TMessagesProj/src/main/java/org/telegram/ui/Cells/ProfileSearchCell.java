@@ -679,10 +679,15 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
                     if (isOnline[0]) {
                         currentStatusPaint = Theme.dialogs_onlinePaint;
                     }
-                    if (user != null && (user.id == UserConfig.getInstance(currentAccount).getClientUserId() || user.status != null && user.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime())) {
+                    // VelvetGram start
+                    boolean velvetSelfGhost = user != null
+                            && user.id == UserConfig.getInstance(currentAccount).getClientUserId()
+                            && org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen();
+                    if (user != null && !velvetSelfGhost && (user.id == UserConfig.getInstance(currentAccount).getClientUserId() || user.status != null && user.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime())) {
                         currentStatusPaint = Theme.dialogs_onlinePaint;
                         statusString = getString(R.string.Online);
                     }
+                    // VelvetGram end
                 }
             }
             if (savedMessages || UserObject.isReplyUser(user)) {

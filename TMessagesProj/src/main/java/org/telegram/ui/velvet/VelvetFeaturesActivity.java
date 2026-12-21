@@ -82,13 +82,9 @@ public class VelvetFeaturesActivity extends BaseFragment implements Notification
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.didSetNewTheme) {
             if (fragmentView != null) {
-                fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+                fragmentView.invalidate();
             }
-            if (actionBar != null) {
-                actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
-                actionBar.setTitleColor(Theme.getColor(Theme.key_actionBarDefaultTitle));
-                actionBar.setItemsColor(Theme.getColor(Theme.key_actionBarDefaultIcon), false);
-            }
+            VelvetGlassWidgets.styleGlassActionBar(actionBar, getParentActivity());
             if (listAdapter != null) {
                 listAdapter.notifyDataSetChanged();
             }
@@ -119,6 +115,7 @@ public class VelvetFeaturesActivity extends BaseFragment implements Notification
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         actionBar.setTitle(LocaleController.getString(R.string.VelvetFeaturesTitle));
+        VelvetGlassWidgets.styleGlassActionBar(actionBar, context);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -128,8 +125,7 @@ public class VelvetFeaturesActivity extends BaseFragment implements Notification
             }
         });
 
-        FrameLayout frameLayout = new FrameLayout(context);
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        VelvetGlassWidgets.AmbientFrameLayout frameLayout = new VelvetGlassWidgets.AmbientFrameLayout(context);
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);

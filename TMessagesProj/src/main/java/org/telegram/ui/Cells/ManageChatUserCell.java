@@ -328,7 +328,9 @@ public class ManageChatUserCell extends FrameLayout implements Theme.Colorable {
                     if (subtitleUsername && !TextUtils.isEmpty(username)) {
                         statusTextView.setText(username);
                         statusTextView.setTextColor(statusColor);
-                    } else if (currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId() || currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime() || MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(currentUser.id)) {
+                    // VelvetGram start
+                    } else if (!(currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId() && org.telegram.messenger.velvet.VelvetGhostEngine.shouldShowRealSelfLastSeen()) && (currentUser.id == UserConfig.getInstance(currentAccount).getClientUserId() || currentUser.status != null && currentUser.status.expires > ConnectionsManager.getInstance(currentAccount).getCurrentTime() || MessagesController.getInstance(currentAccount).onlinePrivacy.containsKey(currentUser.id))) {
+                    // VelvetGram end
                         statusTextView.setTextColor(statusOnlineColor);
                         statusTextView.setText(LocaleController.getString(R.string.Online));
                     } else {
