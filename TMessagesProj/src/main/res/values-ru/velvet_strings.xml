@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="VelvetDesignTitle">Дизайн VelvetGram</string>
-    <string name="VelvetDesignSubtitle">Цвета, скругления, стекло, плавные анимации</string>
+    <string name="VelvetHubHeader">VelvetGram</string>
+    <string name="VelvetDesignTitle">Дизайн VelvetGram и Liquid Glass</string>
+    <string name="VelvetDesignSubtitle">Liquid Glass, полный перекрас темы, скругления, анимации</string>
+    <string name="VelvetGhostTitle">Режим призрака</string>
+    <string name="VelvetGhostSubtitleOn">Включён — скрыты чтение, онлайн и набор текста</string>
+    <string name="VelvetGhostSubtitleOff">Выключен — нажмите для настройки невидимости</string>
+    <string name="VelvetFeaturesTitle">Локальный Premium и функции</string>
+    <string name="VelvetFeaturesSubtitle">Локальный Premium, без рекламы, сохранение контента, приватность</string>
 
-    <string name="VelvetPreviewIncoming">VelvetGram летает без лагов</string>
+    <string name="VelvetPreviewIncoming">VelvetGram Liquid Glass летает без лагов</string>
     <string name="VelvetPreviewOutgoing">Нативный рендер 120 Гц, без плагинов</string>
     <string name="VelvetPreviewTapHint">Нажмите на карточку для теста пружины...</string>
 
@@ -14,7 +20,7 @@
     <string name="VelvetPresetMinimal">Мягкий стиль</string>
     <string name="VelvetPresetStock">Стандарт</string>
 
-    <string name="VelvetSectionColors">Цвета и поверхности</string>
+    <string name="VelvetSectionColors">Цвета и Liquid Glass</string>
     <string name="VelvetCustomHexColor">Свой HEX-цвет акцента</string>
     <string name="VelvetInvalidHexColor">Неверный HEX-цвет. Используйте формат #8B5CF6.</string>
     <string name="VelvetMaterialYou">Динамические цвета Material You</string>
@@ -22,8 +28,10 @@
     <string name="VelvetMaterialYouUnsupported">Material You доступен на Android 12 и выше</string>
     <string name="VelvetPureAmoled">Чистый AMOLED чёрный</string>
     <string name="VelvetPureAmoledDesc">Настоящий #000000 фон для OLED-экранов в тёмной теме</string>
-    <string name="VelvetFrostedBlur">Размытие и эффект стекла</string>
-    <string name="VelvetBlurIntensity">Интенсивность стекла и свечения</string>
+    <string name="VelvetLiquidGlass">Стиль элементов Liquid Glass</string>
+    <string name="VelvetLiquidGlassDesc">Полупрозрачное стекло, блики граней и преломление AGSL на панелях и карточках</string>
+    <string name="VelvetFrostedBlur">Размытие и матовое стекло</string>
+    <string name="VelvetBlurIntensity">Интенсивность стекла и размытия</string>
 
     <string name="VelvetSectionRadii">Закругления элементов</string>
     <string name="VelvetAvatarRadius">Закругление аватаров</string>
@@ -43,16 +51,60 @@
     <string name="VelvetAnimSpring">Velvet Пружина</string>
     <string name="VelvetAnimBouncy">Упругая</string>
 
-    <string name="VelvetSectionPerks">Локальные фишки</string>
+    <string name="VelvetSectionPerks">Локальный Premium и бонусы</string>
+    <string name="VelvetLocalPremium">Локальный Telegram Premium</string>
+    <string name="VelvetLocalPremiumDesc">Открывает клиентские возможности Premium: ускорение загрузки, без рекламы, HD-истории, все иконки и перевод чатов</string>
+    <string name="VelvetLocalPremiumBadge">Значок Premium в профиле</string>
+    <string name="VelvetLocalPremiumBadgeDesc">Локально показывает звезду Telegram Premium рядом с вашим именем</string>
     <string name="VelvetHideSponsored">Скрывать рекламные посты</string>
-    <string name="VelvetHideSponsoredDesc">Локально скрывает спонсорские сообщения в каналах</string>
+    <string name="VelvetHideSponsoredDesc">Локально скрывает спонсорские сообщения в каналах и ботах</string>
     <string name="VelvetUnlockAppIcons">Все иконки приложения</string>
     <string name="VelvetHideUpsells">Скрыть баннеры Telegram Premium</string>
 
+    <string name="VelvetSectionPrivacyTools">Приватность и полезные функции</string>
+    <string name="VelvetAllowSaveRestricted">Сохранение защищённого контента</string>
+    <string name="VelvetAllowSaveRestrictedDesc">Разрешает копирование, сохранение медиа и скриншоты в защищённых чатах</string>
+    <string name="VelvetHidePhoneNumber">Скрыть номер телефона</string>
+    <string name="VelvetHidePhoneNumberDesc">Маскирует ваш номер телефона в настройках и профиле</string>
+    <string name="VelvetPhoneHidden">Номер скрыт</string>
+    <string name="VelvetShowSeconds">Секунды во времени сообщений</string>
+    <string name="VelvetShowSecondsDesc">Отображает точное время сообщений в формате ЧЧ:ММ:СС</string>
+    <string name="VelvetConfirmCall">Подтверждение перед звонком</string>
+    <string name="VelvetConfirmCallDesc">Спрашивает подтверждение перед началом аудио- или видеозвонка</string>
+    <string name="VelvetConfirmCallTitle">Позвонить?</string>
+    <string name="VelvetConfirmCallMessage">Вы действительно хотите позвонить %1$s?</string>
+    <string name="VelvetHideStories">Скрыть панель историй</string>
+    <string name="VelvetHideStoriesDesc">Убирает верхнюю полосу историй из списка чатов</string>
+    <string name="VelvetFeaturesFooter">Локальный Premium открывает все клиентские возможности без конфликта с серверными лимитами. Официальный Premium также доступен через @PremiumBot.</string>
+
+    <string name="VelvetGhostMaster">Включить режим призрака</string>
+    <string name="VelvetGhostMasterDesc">Полная невидимость в чатах, историях и статусе «в сети»</string>
+    <string name="VelvetGhostStatusOn">Режим призрака АКТИВЕН — вы невидимы</string>
+    <string name="VelvetGhostStatusOff">Режим призрака ВЫКЛЮЧЕН — обычный режим</string>
+    <string name="VelvetGhostSectionStealth">Параметры невидимости</string>
+    <string name="VelvetGhostDontReadMsg">Не читать сообщения</string>
+    <string name="VelvetGhostDontReadMsgDesc">Блокирует отправку статуса прочтения в чатах, каналах, группах и для голосовых</string>
+    <string name="VelvetGhostDontReadStories">Не читать истории</string>
+    <string name="VelvetGhostDontReadStoriesDesc">Анонимный просмотр историй без отметки о просмотре</string>
+    <string name="VelvetGhostDontSendOnline">Не отправлять «В сети»</string>
+    <string name="VelvetGhostDontSendOnlineDesc">Блокирует статус онлайн, аккаунт всегда остаётся оффлайн</string>
+    <string name="VelvetGhostDontSendTyping">Не отправлять «Печатает…»</string>
+    <string name="VelvetGhostDontSendTypingDesc">Скрывает индикаторы набора текста, записи голоса и загрузки файлов</string>
+    <string name="VelvetGhostSectionBehavior">Умное поведение</string>
+    <string name="VelvetGhostOfflineAfterSend">Оффлайн после отправки</string>
+    <string name="VelvetGhostOfflineAfterSendDesc">Мгновенно отправляет статус оффлайн сразу после отправки сообщения</string>
+    <string name="VelvetGhostReadOnSend">Читать при ответе</string>
+    <string name="VelvetGhostReadOnSendDesc">Отмечает чат прочитанным только когда вы отправляете ответ</string>
+    <string name="VelvetGhostReset">Сбросить настройки призрака</string>
+    <string name="VelvetGhostResetDone">Настройки режима призрака сброшены</string>
+    <string name="VelvetGhostFooter">Совет: нажмите на иконку призрака в верхней панели чатов для быстрого переключения в один тап, или удерживайте её для открытия этого экрана.</string>
+    <string name="VelvetGhostToastOn">Режим призрака включён — вы невидимы</string>
+    <string name="VelvetGhostToastOff">Режим призрака выключен</string>
+
     <string name="VelvetResetDefaults">Сбросить дизайн VelvetGram</string>
-    <string name="VelvetResetDefaultsConfirm">Вернуть все цвета, радиусы, размытие и анимации к профилю Velvet Noir?</string>
+    <string name="VelvetResetDefaultsConfirm">Вернуть все цвета, Liquid Glass, радиусы, размытие и анимации к профилю Velvet Noir?</string>
     <string name="VelvetResetDone">Дизайн VelvetGram сброшен по умолчанию</string>
-    <string name="VelvetDesignFooter">Модуль дизайна VelvetGram встроен нативно в движок отрисовки с O(1) палитрой и аппаратной SpringAnimation — без тяжёлых плагинов и фризов.</string>
+    <string name="VelvetDesignFooter">Модуль дизайна VelvetGram встроен нативно в движок отрисовки с O(1) палитрой, поверхностями Liquid Glass и аппаратной SpringAnimation — без тяжёлых плагинов и фризов.</string>
 
     <string name="VelvetLoginDefaultAppIdError">Telegram отклонил вход, так как этот APK собран со стандартным официальным APP_ID=4. Создайте свои VELVET_APP_ID и VELVET_APP_HASH на my.telegram.org/apps, добавьте их в GitHub Secrets и пересоберите APK.</string>
     <string name="VelvetLoginSendCodeError">Не удалось отправить код входа. Проверьте интернет, VPN/прокси или настройки API.</string>

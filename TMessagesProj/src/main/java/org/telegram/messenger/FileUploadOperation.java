@@ -325,9 +325,11 @@ public class FileUploadOperation {
                 }
 
                 long maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFileParts.get();
-                if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
+                // VelvetGram start
+                if (AccountInstance.getInstance(currentAccount).getUserConfig().isRealPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFilePartsPremium.get();
                 }
+                // VelvetGram end
                 uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;

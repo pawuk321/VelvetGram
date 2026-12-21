@@ -214,6 +214,19 @@ public class LiteMode {
             // always enabled for tablets
             return true;
         }
+        // VelvetGram start
+        if (flag == FLAG_LIQUID_GLASS) {
+            if (!org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                return false;
+            }
+            if (Build.VERSION.SDK_INT >= 33) {
+                return true;
+            }
+        }
+        if (flag == FLAG_CHAT_BLUR) {
+            return isBlurSupported() && org.telegram.messenger.velvet.VelvetConfig.frostedBlurEnabled;
+        }
+        // VelvetGram end
         if (!isBlurSupported()) {
             flag &= ~FLAG_CHAT_BLUR;
         }

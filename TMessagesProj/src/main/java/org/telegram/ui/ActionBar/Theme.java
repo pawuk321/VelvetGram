@@ -5980,7 +5980,10 @@ public class Theme {
 
     public static int changeColorAccent(int color) {
         ThemeAccent accent = currentTheme.getAccent(false);
-        return changeColorAccent(currentTheme, accent != null ? accent.accentColor : 0, color);
+        int result = changeColorAccent(currentTheme, accent != null ? accent.accentColor : 0, color);
+        // VelvetGram start
+        return org.telegram.messenger.velvet.VelvetThemeEngine.recolorIfActive(result);
+        // VelvetGram end
     }
 
     private static float abs(float a) {
@@ -8765,6 +8768,20 @@ public class Theme {
         return org.telegram.messenger.velvet.VelvetThemeEngine.overrideColor(key, currentColors.get(key));
         // VelvetGram end
     }
+
+    // VelvetGram start
+    public static int getBaseColorForVelvet(int key) {
+        return getColorFromTable(currentColors, key, null);
+    }
+
+    public static boolean isVelvetAccentExcluded(int key) {
+        return themeAccentExclusionKeys.contains(key);
+    }
+
+    public static int getFallbackKeyForVelvet(int key) {
+        return fallbackKeys.get(key, -1);
+    }
+    // VelvetGram end
 
     public static int getColor(int key) {
         return getColor(key, null, false);

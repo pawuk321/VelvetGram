@@ -298,4 +298,173 @@ public final class VelvetColorMath {
     public static String toHexString(int color) {
         return String.format("#%06X", color & 0xFFFFFF);
     }
+
+    /**
+     * Pure-Java RGB-to-HSV conversion (zero Android dependency).
+     * {@code out[0]} = hue in [0, 360), {@code out[1]} = saturation in [0, 1], {@code out[2]} = value in [0, 1].
+     */
+    public static void rgbToHsv(int color, float[] out) {
+        float r = red(color) / 255f;
+        float g = green(color) / 255f;
+        float b = blue(color) / 255f;
+        float max = Math.max(r, Math.max(g, b));
+        float min = Math.min(r, Math.min(g, b));
+        float delta = max - min;
+
+        float h;
+        if (delta < 1e-5f) {
+            h = 0f;
+        } else if (max == r) {
+            h = 60f * (((g - b) / delta) % 6f);
+        } else if (max == g) {
+            h = 60f * (((b - r) / delta) + 2f);
+        } else {
+            h = 60f * (((r - g) / delta) + 4f);
+        }
+        if (h < 0f) {
+            h += 360f;
+        }
+        float s = max < 1e-5f ? 0f : (delta / max);
+        out[0] = h;
+        out[1] = s;
+        out[2] = max;
+    }
+
+    /**
+     * Pure-Java HSV-to-ARGB conversion.
+     */
+    public static int hsvToArgb(int alpha, float hue, float sat, float val) {
+        float h = ((hue % 360f) + 360f) % 360f;
+        float s = Math.max(0f, Math.min(1f, sat));
+        float v = Math.max(0f, Math.min(1f, val));
+        float c = v * s;
+        float x = c * (1f - Math.abs(((h / 60f) % 2f) - 1f));
+        float m = v - c;
+
+        float rf;
+        float gf;
+        float bf;
+        if (h < 60f) {
+            rf = c; gf = x; bf = 0f;
+        } else if (h < 120f) {
+            rf = x; gf = c; bf = 0f;
+        } else if (h < 180f) {
+            rf = 0f; gf = c; bf = x;
+        } else if (h < 240f) {
+            rf = 0f; gf = x; bf = c;
+        } else if (h < 300f) {
+            rf = x; gf = 0f; bf = c;
+        } else {
+            rf = c; gf = 0f; bf = x;
+        }
+        return argb(
+                alpha,
+                Math.round((rf + m) * 255f),
+                Math.round((gf + m) * 255f),
+                Math.round((bf + m) * 255f)
+        );
+    }
+
+    /**
+     * Detects Telegram's signature blue/cyan-blue theme hues (both bright accents like #2481CC / #64B5EF
+     * and dark-blue Night surfaces like #1D2733 / #212D3B) and smoothly shifts them to {@code targetAccent},
+     * leaving reds, greens, oranges, yellows, neutrals, and exact alpha untouched.
+     */
+    public static int recolorBlueAccent(int baseColor, int targetAccent, boolean isDark) {
+        int a = alpha(baseColor);
+        if (a == 0) {
+            return baseColor;
+        }
+        float[] baseHsv = new float[3];
+        rgbToHsv(baseColor, baseHsv);
+        float h = baseHsv[0];
+        float s = baseHsv[1];
+        float v = baseHsv[2];
+
+        // Only shift colors inside Telegram's blue accent band (hue 185..238) with meaningful chroma
+        // Also catch bright pastel sky-blue fields (e.g. #EBF3FC, #E5F4FF) where v >= 0.85 and s >= 0.06
+        boolean inBlueHue = h >= 185f && h <= 238f;
+        boolean hasBlueChroma = (s >= 0.13f && v >= 0.08f) || (v >= 0.85f && s >= 0.06f);
+        if (!inBlueHue || !hasBlueChroma) {
+            return baseColor;
+        }
+
+        float[] targetHsv = new float[3];
+        rgbToHsv(opaque(targetAccent), targetHsv);
+        float th = targetHsv[0];
+        float ts = targetHsv[1];
+        float tv = targetHsv[2];
+
+        float nh = th;
+        float ns;
+        float nv = v;
+
+        if (ts < 0.12f) {
+            // Monochrome accent (e.g. Pearl): desaturate blue cleanly into neutral slate/silver
+            ns = Math.min(s, ts);
+        } else if (isDark && v < 0.30f) {
+            // Dark-blue Night surfaces (#151E27, #1D2733, #212D3B): subtle, refined accent tint
+            ns = Math.min(s * 0.65f, Math.max(0.16f, ts * 0.45f));
+        } else if (s >= 0.40f && v >= 0.35f) {
+            // Vibrant interactive accents (buttons, icons, links, headers, FABs)
+            float satScale = Math.max(0.55f, Math.min(1.25f, ts / 0.72f));
+            ns = Math.max(0.12f, Math.min(1.0f, s * satScale));
+            nv = v * 0.75f + tv * 0.25f;
+            if (isDark && v >= 0.55f) {
+                nv = Math.max(nv, 0.52f);
+            } else if (!isDark && v <= 0.85f) {
+                nv = Math.min(nv, 0.84f);
+            }
+        } else {
+            // Soft pastel/tinted backgrounds (e.g. light blue selections/badges)
+            ns = Math.max(0.08f, Math.min(0.45f, s * Math.min(1.15f, ts / 0.65f)));
+        }
+
+        return hsvToArgb(a, nh, ns, nv);
+    }
+
+    /**
+     * Computes Liquid Glass card fill color by subtly tinting the base surface toward the accent
+     * and adjusting translucency according to {@code intensityFraction} in [0, 1].
+     */
+    public static int computeGlassCardFill(int baseSurface, int accent, boolean isDark, boolean amoled, float intensityFraction) {
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        int base = opaque(baseSurface);
+        int tinted;
+        if (amoled) {
+            tinted = blend(0xFF0A0A12, opaque(accent), 0.07f * t);
+        } else if (isDark) {
+            tinted = blend(base, opaque(accent), 0.08f * t);
+        } else {
+            tinted = blend(base, 0xFFFFFFFF, 0.28f * t);
+            tinted = blend(tinted, opaque(accent), 0.045f * t);
+        }
+        int alpha = amoled
+                ? Math.round(238 - 32 * t)
+                : (isDark ? Math.round(236 - 42 * t) : Math.round(244 - 36 * t));
+        return withAlpha(tinted, alpha);
+    }
+
+    /**
+     * Top specular highlight color for Liquid Glass surfaces.
+     */
+    public static int computeGlassSpecularTop(boolean isDark, float intensityFraction) {
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        int alpha = isDark ? Math.round(20 + 26 * t) : Math.round(75 + 75 * t);
+        return withAlpha(0xFFFFFFFF, alpha);
+    }
+
+    /**
+     * Rim border color for Liquid Glass surfaces (crisp top-lit hairline).
+     */
+    public static int computeGlassRimColor(int accent, boolean isDark, float intensityFraction) {
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        if (isDark) {
+            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.22f);
+            return withAlpha(mixed, Math.round(32 + 44 * t));
+        } else {
+            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.30f);
+            return withAlpha(mixed, Math.round(64 + 66 * t));
+        }
+    }
 }

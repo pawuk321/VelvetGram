@@ -82,6 +82,11 @@ public class LocaleController {
 
     private volatile FastDateFormat formatterDay;
     public FastDateFormat getFormatterDay() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.showSecondsInTime) {
+            return getFormatterDayWithSeconds();
+        }
+        // VelvetGram end
         if (formatterDay == null) {
             synchronized (this) {
                 if (formatterDay == null) {
@@ -4802,7 +4807,16 @@ public class LocaleController {
             return value;
         }
 
-        return localizationInternal.getByResName(fallback);
+        value = localizationInternal.getByResName(fallback);
+        // VelvetGram start
+        if (value == null && stringRes != 0 && context != null) {
+            try {
+                value = context.getResources().getString(stringRes);
+            } catch (Exception ignored) {
+            }
+        }
+        // VelvetGram end
+        return value;
     }
 
 

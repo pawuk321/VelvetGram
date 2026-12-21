@@ -357,7 +357,12 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         items.add(UItem.asHeader(getString(R.string.EditAccountInfoHeader)));
         if (user != null) {
             numberRow = items.size();
-            items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls, PhoneFormat.getInstance().format("+" + user.phone), getString(R.string.TapToChangePhone)));
+            // VelvetGram start
+            String displayPhone = org.telegram.messenger.velvet.VelvetConfig.hidePhoneNumber
+                    ? getString(R.string.VelvetPhoneHidden)
+                    : PhoneFormat.getInstance().format("+" + user.phone);
+            items.add(SettingsActivity.SettingCell.Factory.of(INFO_PHONE, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_calls, displayPhone, getString(R.string.TapToChangePhone)));
+            // VelvetGram end
         }
         usernameRow = items.size();
         if (UserObject.getPublicUsername(user) != null) {

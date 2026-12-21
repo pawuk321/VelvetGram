@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="VelvetDesignTitle">VelvetGram Design</string>
-    <string name="VelvetDesignSubtitle">Colors, radii, glass blur, spring animations</string>
+    <string name="VelvetHubHeader">VelvetGram</string>
+    <string name="VelvetDesignTitle">VelvetGram Design &amp; Liquid Glass</string>
+    <string name="VelvetDesignSubtitle">Liquid Glass, full theme colors, radii, spring animations</string>
+    <string name="VelvetGhostTitle">Ghost Mode</string>
+    <string name="VelvetGhostSubtitleOn">Active — invisible reading, online &amp; typing</string>
+    <string name="VelvetGhostSubtitleOff">Off — tap to configure stealth controls</string>
+    <string name="VelvetFeaturesTitle">Local Premium &amp; Features</string>
+    <string name="VelvetFeaturesSubtitle">Local Premium, no ads, save restricted, privacy tools</string>
 
-    <string name="VelvetPreviewIncoming">VelvetGram feels silky fast</string>
+    <string name="VelvetPreviewIncoming">VelvetGram Liquid Glass feels silky fast</string>
     <string name="VelvetPreviewOutgoing">Zero plugin lag, pure native 120Hz</string>
     <string name="VelvetPreviewTapHint">Tap card to preview spring physics...</string>
 
@@ -14,7 +20,7 @@
     <string name="VelvetPresetMinimal">Minimal Soft</string>
     <string name="VelvetPresetStock">Stock</string>
 
-    <string name="VelvetSectionColors">Colors &amp; Surfaces</string>
+    <string name="VelvetSectionColors">Colors &amp; Liquid Glass</string>
     <string name="VelvetCustomHexColor">Custom Accent HEX</string>
     <string name="VelvetInvalidHexColor">Invalid HEX color. Use format #8B5CF6.</string>
     <string name="VelvetMaterialYou">Material You Dynamic Color</string>
@@ -22,8 +28,10 @@
     <string name="VelvetMaterialYouUnsupported">Material You requires Android 12 or newer</string>
     <string name="VelvetPureAmoled">Pure AMOLED Black</string>
     <string name="VelvetPureAmoledDesc">True #000000 dark backgrounds for OLED displays</string>
+    <string name="VelvetLiquidGlass">Liquid Glass Elements</string>
+    <string name="VelvetLiquidGlassDesc">Translucent glass sheen, specular rims, and AGSL lens refraction on bars &amp; cards</string>
     <string name="VelvetFrostedBlur">Frosted Glass Blur</string>
-    <string name="VelvetBlurIntensity">Blur &amp; Glow Intensity</string>
+    <string name="VelvetBlurIntensity">Glass &amp; Blur Intensity</string>
 
     <string name="VelvetSectionRadii">Corner Radii</string>
     <string name="VelvetAvatarRadius">Avatar Corners</string>
@@ -43,16 +51,60 @@
     <string name="VelvetAnimSpring">Velvet Spring</string>
     <string name="VelvetAnimBouncy">Bouncy</string>
 
-    <string name="VelvetSectionPerks">Local Perks</string>
+    <string name="VelvetSectionPerks">Local Premium &amp; Perks</string>
+    <string name="VelvetLocalPremium">Local Telegram Premium</string>
+    <string name="VelvetLocalPremiumDesc">Unlock client-side Premium perks: faster downloads, no ads, HD stories, all icons &amp; chat translation</string>
+    <string name="VelvetLocalPremiumBadge">Local Premium Star Badge</string>
+    <string name="VelvetLocalPremiumBadgeDesc">Show the Telegram Premium badge on your own profile locally</string>
     <string name="VelvetHideSponsored">Hide Sponsored Messages</string>
     <string name="VelvetHideSponsoredDesc">Cleanly hide channel and bot ads locally</string>
     <string name="VelvetUnlockAppIcons">Unlock All App Icons</string>
     <string name="VelvetHideUpsells">Hide Telegram Premium Banners</string>
 
+    <string name="VelvetSectionPrivacyTools">Privacy &amp; Power Tools</string>
+    <string name="VelvetAllowSaveRestricted">Allow Saving Restricted Content</string>
+    <string name="VelvetAllowSaveRestrictedDesc">Enable copying, saving media, and screenshots in protected chats</string>
+    <string name="VelvetHidePhoneNumber">Hide Phone Number</string>
+    <string name="VelvetHidePhoneNumberDesc">Mask your phone number in Settings and Profile screens</string>
+    <string name="VelvetPhoneHidden">Phone hidden</string>
+    <string name="VelvetShowSeconds">Show Seconds in Timestamps</string>
+    <string name="VelvetShowSecondsDesc">Display exact HH:mm:ss timestamps on messages</string>
+    <string name="VelvetConfirmCall">Confirm Before Calling</string>
+    <string name="VelvetConfirmCallDesc">Ask for confirmation before placing voice or video calls</string>
+    <string name="VelvetConfirmCallTitle">Start Call?</string>
+    <string name="VelvetConfirmCallMessage">Do you want to call %1$s?</string>
+    <string name="VelvetHideStories">Hide Stories Bar</string>
+    <string name="VelvetHideStoriesDesc">Hide the top stories row in the chat list</string>
+    <string name="VelvetFeaturesFooter">Local Premium unlocks client-side capabilities without breaking server-side limits. Official Telegram Premium remains available via @PremiumBot.</string>
+
+    <string name="VelvetGhostMaster">Enable Ghost Mode</string>
+    <string name="VelvetGhostMasterDesc">Stay completely invisible across chats, stories, and online status</string>
+    <string name="VelvetGhostStatusOn">Ghost Mode is ACTIVE — you are invisible</string>
+    <string name="VelvetGhostStatusOff">Ghost Mode is OFF — normal visibility</string>
+    <string name="VelvetGhostSectionStealth">Stealth Protections</string>
+    <string name="VelvetGhostDontReadMsg">Don\'t Read Messages</string>
+    <string name="VelvetGhostDontReadMsgDesc">Block read receipts for chats, channels, groups, and voice/video messages</string>
+    <string name="VelvetGhostDontReadStories">Don\'t Read Stories</string>
+    <string name="VelvetGhostDontReadStoriesDesc">Watch stories anonymously without sending view receipts</string>
+    <string name="VelvetGhostDontSendOnline">Don\'t Send Online Status</string>
+    <string name="VelvetGhostDontSendOnlineDesc">Block online pings so your account stays offline</string>
+    <string name="VelvetGhostDontSendTyping">Don\'t Send Typing Status</string>
+    <string name="VelvetGhostDontSendTypingDesc">Hide typing, recording voice, and uploading media indicators</string>
+    <string name="VelvetGhostSectionBehavior">Smart Behavior</string>
+    <string name="VelvetGhostOfflineAfterSend">Go Offline After Sending</string>
+    <string name="VelvetGhostOfflineAfterSendDesc">Automatically send offline status right after sending a message</string>
+    <string name="VelvetGhostReadOnSend">Mark Read When Replying</string>
+    <string name="VelvetGhostReadOnSendDesc">Mark a chat as read only when you send a reply to it</string>
+    <string name="VelvetGhostReset">Reset Ghost Mode Settings</string>
+    <string name="VelvetGhostResetDone">Ghost Mode settings reset to defaults</string>
+    <string name="VelvetGhostFooter">Tip: Tap the ghost icon in the top bar of Chats to toggle Ghost Mode in one tap, or long-press it to open this screen.</string>
+    <string name="VelvetGhostToastOn">Ghost Mode enabled — you are invisible</string>
+    <string name="VelvetGhostToastOff">Ghost Mode disabled</string>
+
     <string name="VelvetResetDefaults">Reset VelvetGram Design</string>
-    <string name="VelvetResetDefaultsConfirm">Restore all colors, corner radii, blur, and animation settings to Velvet Noir defaults?</string>
+    <string name="VelvetResetDefaultsConfirm">Restore all colors, Liquid Glass, corner radii, blur, and animation settings to Velvet Noir defaults?</string>
     <string name="VelvetResetDone">VelvetGram Design restored to defaults</string>
-    <string name="VelvetDesignFooter">VelvetGram Design runs natively inside Telegram\'s renderer with O(1) color lookups and hardware-accelerated SpringAnimation physics — zero plugin lag.</string>
+    <string name="VelvetDesignFooter">VelvetGram Design runs natively inside Telegram\'s renderer with O(1) color lookups, Liquid Glass surfaces, and hardware-accelerated SpringAnimation physics — zero plugin lag.</string>
 
     <string name="VelvetLoginDefaultAppIdError">Telegram rejected this login because this APK was built with the default official APP_ID=4. Create your own VELVET_APP_ID and VELVET_APP_HASH at my.telegram.org/apps, add them to GitHub Secrets, and rebuild the APK.</string>
     <string name="VelvetLoginSendCodeError">Could not send the login code. Check your internet connection, VPN/proxy, or API credentials.</string>

@@ -666,9 +666,10 @@ public class GlassEngine {
     private static void checkGlassSettings() {
         // VelvetGram start
         final boolean velvetBlur = org.telegram.messenger.velvet.VelvetConfig.frostedBlurEnabled;
+        final boolean velvetLiquid = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
         final int velvetRev = org.telegram.messenger.velvet.VelvetConfig.configRevision;
         final boolean isBlurEnabled = velvetBlur && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
-        final boolean isLiquidGlassEnabled = velvetBlur && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
+        final boolean isLiquidGlassEnabled = velvetLiquid && Build.VERSION.SDK_INT >= 33;
 
         final boolean glassSettingsInvalidated = glassSettings == null
             || glassSettings.isBlurEnabled != isBlurEnabled

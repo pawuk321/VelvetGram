@@ -204,6 +204,18 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
                     getWidth() - getPaddingRight() + dp(4),
                     (getHeight() - getPaddingBottom()) + dp(4));
             blurredBackgroundDrawable.draw(canvas);
+        } else if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && bg != null) {
+            // VelvetGram start
+            canvas.save();
+            canvas.translate(getPaddingLeft(), getPaddingTop());
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassOverlayOnBounds(
+                    canvas,
+                    getWidth() - getPaddingLeft() - getPaddingRight(),
+                    getHeight() - getPaddingTop() - getPaddingBottom(),
+                    dp(20)
+            );
+            canvas.restore();
+            // VelvetGram end
         }
         super.dispatchDraw(canvas);
         canvas.restore();

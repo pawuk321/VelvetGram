@@ -75,6 +75,26 @@ public class VoIPHelper {
 	private static final int VOIP_SUPPORT_ID = 4244000;
 
 	public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+		// VelvetGram start
+		if (org.telegram.messenger.velvet.VelvetConfig.confirmBeforeCall && activity != null && user != null) {
+			String name = org.telegram.messenger.UserObject.getUserName(user);
+			AlertDialog.Builder confirmBuilder = new AlertDialog.Builder(activity)
+					.setTitle(LocaleController.getString(R.string.VelvetConfirmCallTitle))
+					.setMessage(LocaleController.formatString(R.string.VelvetConfirmCallMessage, name))
+					.setPositiveButton(LocaleController.getString(R.string.Call), (dialog, which) -> startCallInternal(user, videoCall, canVideoCall, activity, userFull, accountInstance))
+					.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+			try {
+				confirmBuilder.show();
+				return;
+			} catch (Exception e) {
+				FileLog.e(e);
+			}
+		}
+		startCallInternal(user, videoCall, canVideoCall, activity, userFull, accountInstance);
+	}
+
+	private static void startCallInternal(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+		// VelvetGram end
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;

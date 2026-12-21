@@ -348,4 +348,145 @@ public class VelvetDesignModuleTest {
             }
         }
     }
+
+    @Test
+    public void colorMath_recolorBlueAccent_shiftsAllTelegramBluesAndPreservesNonBlues() {
+        int purple = 0xFF8B5CF6; // hue ~258
+        int emerald = 0xFF10B981; // hue ~160
+
+        // All signature Telegram blue UI colors (Light ActionBar, buttons, FAB, Dark blue, Night surfaces)
+        int[] telegramBlues = new int[] {
+                0xFF527DA3, // Light ActionBar
+                0xFF2481CC, // Light links & buttons
+                0xFF3390EC, // Light FAB
+                0xFF64B5EF, // Dark blue accents
+                0xFF2B5278, // Dark outgoing bubble
+                0xFF1D2733, // Night Blue dark surface
+                0xFF212D3B, // Night Blue action bar
+                0x802481CC  // Translucent blue highlight
+        };
+        float[] hsv = new float[3];
+        for (int blue : telegramBlues) {
+            int shiftedPurple = VelvetColorMath.recolorBlueAccent(blue, purple, true);
+            assertTrue("Expected Telegram blue " + Integer.toHexString(blue) + " to shift", shiftedPurple != blue);
+            assertEquals("Alpha must be preserved", VelvetColorMath.alpha(blue), VelvetColorMath.alpha(shiftedPurple));
+            VelvetColorMath.rgbToHsv(shiftedPurple, hsv);
+            assertTrue("Shifted hue should be near purple (~258), got " + hsv[0],
+                    Math.abs(hsv[0] - 258f) < 12f);
+
+            int shiftedEmerald = VelvetColorMath.recolorBlueAccent(blue, emerald, false);
+            assertTrue(shiftedEmerald != blue);
+            VelvetColorMath.rgbToHsv(shiftedEmerald, hsv);
+            assertTrue("Shifted hue should be near emerald (~160), got " + hsv[0],
+                    Math.abs(hsv[0] - 160f) < 12f);
+        }
+
+        // Semantic non-blues and neutrals MUST remain completely untouched
+        int[] preserved = new int[] {
+                0xFFE53935, // Red error/destructive
+                0xFF4ECC5E, // Green call/online
+                0xFFF59E0B, // Amber/orange
+                0xFF808080, // Neutral gray
+                0xFF000000, // Pure black
+                0xFFFFFFFF, // Pure white
+                0x002481CC  // Fully transparent
+        };
+        for (int color : preserved) {
+            assertEquals("Non-blue color should be untouched: " + Integer.toHexString(color),
+                    color, VelvetColorMath.recolorBlueAccent(color, purple, true));
+        }
+
+        // Pearl monochrome accent desaturates blue cleanly
+        int mono = VelvetColorMath.recolorBlueAccent(0xFF2481CC, 0xFFE2E8F0, false);
+        VelvetColorMath.rgbToHsv(mono, hsv);
+        assertTrue("Monochrome shift should have very low saturation, got " + hsv[1], hsv[1] < 0.15f);
+    }
+
+    @Test
+    public void glassMath_liquidGlassCardColorsValidAcrossModes() {
+        int lightFill = VelvetColorMath.computeGlassCardFill(0xFFFFFFFF, 0xFF8B5CF6, false, false, 0.8f);
+        assertTrue(VelvetColorMath.alpha(lightFill) < 255 && VelvetColorMath.alpha(lightFill) > 180);
+
+        int darkFill = VelvetColorMath.computeGlassCardFill(0xFF1D2733, 0xFF8B5CF6, true, false, 0.8f);
+        assertTrue(VelvetColorMath.alpha(darkFill) < 255 && VelvetColorMath.alpha(darkFill) > 170);
+
+        int amoledFill = VelvetColorMath.computeGlassCardFill(0xFF0C0C12, 0xFF8B5CF6, true, true, 0.8f);
+        assertTrue(VelvetColorMath.alpha(amoledFill) < 255 && VelvetColorMath.alpha(amoledFill) > 180);
+
+        int specDark = VelvetColorMath.computeGlassSpecularTop(true, 1.0f);
+        int specLight = VelvetColorMath.computeGlassSpecularTop(false, 1.0f);
+        assertTrue(VelvetColorMath.alpha(specDark) > 0);
+        assertTrue(VelvetColorMath.alpha(specLight) > VelvetColorMath.alpha(specDark));
+
+        int rimDark = VelvetColorMath.computeGlassRimColor(0xFF8B5CF6, true, 0.8f);
+        int rimLight = VelvetColorMath.computeGlassRimColor(0xFF8B5CF6, false, 0.8f);
+        assertTrue(VelvetColorMath.alpha(rimDark) > 20);
+        assertTrue(VelvetColorMath.alpha(rimLight) > 40);
+    }
+
+    @Test
+    public void localization_enAndRuVelvetStringsMatchExactlyAndAreRegisteredInBuildPlugin() throws Exception {
+        java.io.File projectDir = new java.io.File("src/main/res");
+        if (!projectDir.exists()) {
+            projectDir = new java.io.File("TMessagesProj/src/main/res");
+        }
+        java.io.File enFile = new java.io.File(projectDir, "values/velvet_strings.xml");
+        java.io.File ruFile = new java.io.File(projectDir, "values-ru/velvet_strings.xml");
+        assertTrue("Missing EN velvet_strings.xml at " + enFile.getAbsolutePath(), enFile.exists());
+        assertTrue("Missing RU velvet_strings.xml at " + ruFile.getAbsolutePath(), ruFile.exists());
+
+        java.util.Set<String> enKeys = parseStringKeys(enFile);
+        java.util.Set<String> ruKeys = parseStringKeys(ruFile);
+        assertTrue("Expected >= 50 VelvetGram strings, found " + enKeys.size(), enKeys.size() >= 50);
+        assertEquals("EN and RU velvet_strings.xml key sets must match 100%", enKeys, ruKeys);
+
+        // Verify TelegramBuildAppPlugin includes velvet_strings.xml so TelegramStringsTask packs them into .bin assets
+        java.io.File absResDir = projectDir.getAbsoluteFile();
+        java.io.File repoRoot = absResDir.getParentFile().getParentFile().getParentFile().getParentFile();
+        java.io.File pluginFile = new java.io.File(repoRoot,
+                "buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt");
+        assertTrue("Missing TelegramBuildAppPlugin.kt at " + pluginFile.getAbsolutePath(), pluginFile.exists());
+        String pluginText = new String(java.nio.file.Files.readAllBytes(pluginFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue("TelegramBuildAppPlugin must include velvet_strings.xml", pluginText.contains("velvet_strings.xml"));
+        assertTrue("TelegramBuildAppPlugin must include values-*/velvet_strings.xml", pluginText.contains("values-*/velvet_strings.xml"));
+    }
+
+    @Test
+    public void recolorBlueAccent_shiftsLightPastelBlues_butPreservesNeutralMidGrays() {
+        int amethyst = 0xFF8B5CF6;
+        // Real Telegram pastel sky-blue theme fields (Arctic / BlueBubbles / DarkBlue)
+        int[] pastelBlues = new int[] {
+                0xFFE5F4FF, // chat_inBubbleSelected
+                0xFFEBF3FC, // chat_inFileBackground
+                0xFFE0EFF5, // dialogLineProgressBackground
+                0x14E6F7FF  // profile_tabSelector / listSelectorSDK21
+        };
+        float[] hsv = new float[3];
+        for (int pastel : pastelBlues) {
+            int shifted = VelvetColorMath.recolorBlueAccent(pastel, amethyst, false);
+            assertEquals("Alpha must be preserved for pastel blue", VelvetColorMath.alpha(pastel), VelvetColorMath.alpha(shifted));
+            VelvetColorMath.rgbToHsv(shifted, hsv);
+            assertTrue("Pastel blue should shift out of blue hue band, got h=" + hsv[0], hsv[0] > 240f);
+        }
+
+        // Neutral slate mid-grays must remain untouched
+        assertEquals(0xFF8B929A, VelvetColorMath.recolorBlueAccent(0xFF8B929A, amethyst, false));
+        assertEquals(0xFF424449, VelvetColorMath.recolorBlueAccent(0xFF424449, amethyst, false));
+    }
+
+    private static java.util.Set<String> parseStringKeys(java.io.File xmlFile) throws Exception {
+        javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+        org.w3c.dom.Document doc = factory.newDocumentBuilder().parse(xmlFile);
+        org.w3c.dom.NodeList nodes = doc.getElementsByTagName("string");
+        java.util.Set<String> keys = new java.util.TreeSet<>();
+        for (int i = 0; i < nodes.getLength(); i++) {
+            org.w3c.dom.Element el = (org.w3c.dom.Element) nodes.item(i);
+            String name = el.getAttribute("name");
+            String val = el.getTextContent();
+            assertTrue("Empty string key in " + xmlFile.getName(), name != null && !name.isEmpty());
+            assertTrue("Empty value for " + name + " in " + xmlFile.getName(), val != null && !val.trim().isEmpty());
+            keys.add(name);
+        }
+        return keys;
+    }
 }

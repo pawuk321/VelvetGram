@@ -64,6 +64,13 @@ public class FlagSecureReason {
             return;
         }
 
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.allowSaveRestricted) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            return;
+        }
+        // VelvetGram end
+
         if (isSecuredNow(window)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             AndroidUtilities.logFlagSecure();

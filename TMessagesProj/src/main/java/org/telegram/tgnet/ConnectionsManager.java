@@ -422,6 +422,33 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        // VelvetGram start
+        org.telegram.messenger.velvet.VelvetGhostEngine.RequestDecision ghostDecision =
+                org.telegram.messenger.velvet.VelvetGhostEngine.evaluateOutgoingRequest(object);
+        if (ghostDecision == org.telegram.messenger.velvet.VelvetGhostEngine.RequestDecision.BLOCK) {
+            if (BuildVars.LOGS_ENABLED) {
+                FileLog.d("VelvetGhost blocked outgoing request: " + object);
+            }
+            return;
+        }
+        if (ghostDecision == org.telegram.messenger.velvet.VelvetGhostEngine.RequestDecision.ALLOW_AND_SEND_OFFLINE) {
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(
+                    () -> org.telegram.messenger.velvet.VelvetGhostEngine.sendOfflineStatusNow(currentAccount),
+                    350
+            );
+        }
+        if (org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled
+                && org.telegram.messenger.velvet.VelvetConfig.ghostReadOnSend
+                && org.telegram.messenger.velvet.VelvetGhostEngine.isMessageSendRequest(object)) {
+            final long ghostSentDialogId = org.telegram.messenger.velvet.VelvetGhostEngine.extractDialogIdFromSendRequest(object);
+            if (ghostSentDialogId != 0L) {
+                org.telegram.messenger.velvet.VelvetGhostEngine.allowReadForDialogTemporarily(ghostSentDialogId, System.currentTimeMillis());
+                org.telegram.messenger.AndroidUtilities.runOnUIThread(
+                        () -> org.telegram.messenger.velvet.VelvetGhostEngine.markDialogReadAfterSend(currentAccount, ghostSentDialogId)
+                );
+            }
+        }
+        // VelvetGram end
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }

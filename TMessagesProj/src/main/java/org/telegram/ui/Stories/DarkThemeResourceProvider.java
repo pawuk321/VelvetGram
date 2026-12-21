@@ -195,7 +195,13 @@ public class DarkThemeResourceProvider implements Theme.ResourcesProvider {
     public int getColor(int key) {
         int index = sparseIntArray.indexOfKey(key);
         if (index >= 0) {
-            return sparseIntArray.valueAt(index);
+            int color = sparseIntArray.valueAt(index);
+            // VelvetGram start
+            if (!Theme.isVelvetAccentExcluded(key)) {
+                color = org.telegram.messenger.velvet.VelvetThemeEngine.recolorIfActive(color);
+            }
+            // VelvetGram end
+            return color;
         }
 
         if (!debugUnknownKeys.contains(key)) {

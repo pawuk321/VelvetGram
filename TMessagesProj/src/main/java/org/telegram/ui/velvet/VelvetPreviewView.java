@@ -70,8 +70,10 @@ public class VelvetPreviewView extends View {
     private int cachedOut2;
     private boolean cachedDark;
     private boolean cachedBlur;
+    private boolean cachedLiquidGlass;
     private int cachedBlurIntensity = -1;
     private LinearGradient cachedAuraGradient;
+    private LinearGradient cachedSheenGradient;
     private LinearGradient cachedAvatarGradient;
     private LinearGradient cachedOutGradient;
 
@@ -229,6 +231,7 @@ public class VelvetPreviewView extends View {
                 || cachedOut2 != palette.outBubble2
                 || cachedDark != isDark
                 || cachedBlur != VelvetConfig.frostedBlurEnabled
+                || cachedLiquidGlass != VelvetConfig.liquidGlassEnabled
                 || cachedBlurIntensity != VelvetConfig.blurIntensity;
 
         float bubbleRad = dp(VelvetConfig.bubbleRadiusDp);
@@ -241,20 +244,34 @@ public class VelvetPreviewView extends View {
             cachedOut2 = palette.outBubble2;
             cachedDark = isDark;
             cachedBlur = VelvetConfig.frostedBlurEnabled;
+            cachedLiquidGlass = VelvetConfig.liquidGlassEnabled;
             cachedBlurIntensity = VelvetConfig.blurIntensity;
 
             if (VelvetConfig.frostedBlurEnabled) {
                 float blurStrength = VelvetRadiusHelper.getBlurIntensityFraction();
-                int auraAlpha = Math.round((isDark ? 48 : 34) * blurStrength);
+                int auraAlpha = Math.round((isDark ? 56 : 40) * blurStrength);
                 cachedAuraGradient = new LinearGradient(
                         cardRect.left, cardRect.top,
                         cardRect.right, cardRect.bottom,
                         VelvetColorMath.withAlpha(palette.accent, auraAlpha),
-                        VelvetColorMath.withAlpha(palette.outBubble2, Math.max(8, auraAlpha / 3)),
+                        VelvetColorMath.withAlpha(palette.outBubble2, Math.max(12, auraAlpha / 2)),
                         Shader.TileMode.CLAMP
                 );
+                if (VelvetConfig.liquidGlassEnabled) {
+                    int topGloss = VelvetColorMath.computeGlassSpecularTop(isDark, blurStrength);
+                    cachedSheenGradient = new LinearGradient(
+                            cardRect.left, cardRect.top,
+                            cardRect.left, cardRect.top + dp(72),
+                            topGloss,
+                            0x00FFFFFF,
+                            Shader.TileMode.CLAMP
+                    );
+                } else {
+                    cachedSheenGradient = null;
+                }
             } else {
                 cachedAuraGradient = null;
+                cachedSheenGradient = null;
             }
             cachedAvatarGradient = new LinearGradient(
                     avatarRect.left, avatarRect.top,
@@ -276,12 +293,20 @@ public class VelvetPreviewView extends View {
             auraPaint.setShader(cachedAuraGradient);
             canvas.drawRoundRect(cardRect, cardRadius, cardRadius, auraPaint);
         }
+        if (VelvetConfig.isLiquidGlassActive() && cachedSheenGradient != null) {
+            auraPaint.setShader(cachedSheenGradient);
+            canvas.drawRoundRect(cardRect, cardRadius, cardRadius, auraPaint);
+        }
 
-        // Subtle glass rim border
-        int rimAlpha = VelvetConfig.frostedBlurEnabled
-                ? Math.round(42 + 48 * VelvetRadiusHelper.getBlurIntensityFraction())
-                : 26;
-        rimPaint.setColor(VelvetColorMath.withAlpha(isDark ? 0xFFFFFFFF : palette.accent, rimAlpha));
+        // Specular Liquid Glass rim border
+        if (VelvetConfig.isLiquidGlassActive()) {
+            rimPaint.setColor(VelvetColorMath.computeGlassRimColor(palette.accent, isDark, VelvetRadiusHelper.getBlurIntensityFraction()));
+        } else {
+            int rimAlpha = VelvetConfig.frostedBlurEnabled
+                    ? Math.round(42 + 48 * VelvetRadiusHelper.getBlurIntensityFraction())
+                    : 26;
+            rimPaint.setColor(VelvetColorMath.withAlpha(isDark ? 0xFFFFFFFF : palette.accent, rimAlpha));
+        }
         canvas.drawRoundRect(cardRect, cardRadius, cardRadius, rimPaint);
 
         // Mini Avatar (live avatarRadiusDp)

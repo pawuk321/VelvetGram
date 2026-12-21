@@ -83,6 +83,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
     private int customHexRow;
     private int materialYouRow;
     private int pureAmoledRow;
+    private int liquidGlassRow;
     private int frostedBlurRow;
     private int blurIntensityRow;
     private int colorsShadowRow;
@@ -103,6 +104,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
     private int animShadowRow;
 
     private int perksHeaderRow;
+    private int localPremiumRow;
     private int hideSponsoredRow;
     private int unlockIconsRow;
     private int appIconsStripRow;
@@ -125,6 +127,14 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (listAdapter != null) {
+            listAdapter.notifyDataSetChanged();
+        }
     }
 
     @Override
@@ -163,6 +173,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         customHexRow = rowCount++;
         materialYouRow = rowCount++;
         pureAmoledRow = rowCount++;
+        liquidGlassRow = rowCount++;
         frostedBlurRow = rowCount++;
         blurIntensityRow = rowCount++;
         colorsShadowRow = rowCount++;
@@ -183,6 +194,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         animShadowRow = rowCount++;
 
         perksHeaderRow = rowCount++;
+        localPremiumRow = rowCount++;
         hideSponsoredRow = rowCount++;
         unlockIconsRow = rowCount++;
         appIconsStripRow = rowCount++;
@@ -249,6 +261,24 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(VelvetConfig.pureAmoledEnabled);
                 }
+            } else if (position == liquidGlassRow) {
+                VelvetConfig.liquidGlassEnabled = !VelvetConfig.liquidGlassEnabled;
+                if (VelvetConfig.liquidGlassEnabled) {
+                    VelvetConfig.frostedBlurEnabled = true;
+                }
+                VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
+                VelvetConfig.saveConfig();
+                VelvetThemeEngine.applyGeometryAndBlur(context);
+                if (previewView != null) {
+                    previewView.invalidate();
+                }
+                if (listView != null) {
+                    listView.invalidate();
+                }
+                listAdapter.notifyItemChanged(frostedBlurRow);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.liquidGlassEnabled);
+                }
             } else if (position == frostedBlurRow) {
                 VelvetConfig.frostedBlurEnabled = !VelvetConfig.frostedBlurEnabled;
                 VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
@@ -283,6 +313,15 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 }
             } else if (position == animStyleRow) {
                 showAnimationStyleDialog(context);
+            } else if (position == localPremiumRow) {
+                VelvetConfig.localPremiumEnabled = !VelvetConfig.localPremiumEnabled;
+                persistAndApply(context, false);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(VelvetConfig.localPremiumEnabled);
+                }
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.currentUserPremiumStatusChanged);
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                listAdapter.notifyItemChanged(appIconsStripRow);
             } else if (position == hideSponsoredRow) {
                 VelvetConfig.hideSponsoredMessages = !VelvetConfig.hideSponsoredMessages;
                 persistAndApply(context, false);
@@ -424,11 +463,13 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             return pos == customHexRow
                     || pos == materialYouRow
                     || pos == pureAmoledRow
+                    || pos == liquidGlassRow
                     || pos == frostedBlurRow
                     || pos == typingAnimRow
                     || pos == sendAnimRow
                     || pos == listAnimRow
                     || pos == animStyleRow
+                    || pos == localPremiumRow
                     || pos == hideSponsoredRow
                     || pos == unlockIconsRow
                     || pos == hideUpsellsRow
@@ -690,6 +731,14 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             true,
                             true
                     );
+                } else if (position == liquidGlassRow) {
+                    cell.setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.VelvetLiquidGlass),
+                            LocaleController.getString(R.string.VelvetLiquidGlassDesc),
+                            VelvetConfig.liquidGlassEnabled,
+                            true,
+                            true
+                    );
                 } else if (position == frostedBlurRow) {
                     cell.setTextAndCheck(
                             LocaleController.getString(R.string.VelvetFrostedBlur),
@@ -714,6 +763,14 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                     cell.setTextAndCheck(
                             LocaleController.getString(R.string.VelvetListEntrance),
                             VelvetConfig.listEntranceAnimation,
+                            true
+                    );
+                } else if (position == localPremiumRow) {
+                    cell.setTextAndValueAndCheck(
+                            LocaleController.getString(R.string.VelvetLocalPremium),
+                            LocaleController.getString(R.string.VelvetLocalPremiumDesc),
+                            VelvetConfig.localPremiumEnabled,
+                            true,
                             true
                     );
                 } else if (position == hideSponsoredRow) {

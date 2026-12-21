@@ -4953,6 +4953,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             // VelvetGram start
             org.telegram.messenger.velvet.VelvetAnimationEngine.animateSendBounce(sendButton, findInputViewsContainer());
+            if (org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled
+                    && org.telegram.messenger.velvet.VelvetConfig.ghostReadOnSend
+                    && dialog_id != 0) {
+                org.telegram.messenger.velvet.VelvetGhostEngine.allowReadForDialogTemporarily(dialog_id, System.currentTimeMillis());
+            }
             // VelvetGram end
             sendMessage();
         });

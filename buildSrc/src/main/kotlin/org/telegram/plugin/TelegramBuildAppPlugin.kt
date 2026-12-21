@@ -66,18 +66,30 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 stringsXml.from(
                     telegramModule.fileTree("src/main/res/values") {
                         include("strings.xml")
+                        // VelvetGram start
+                        include("velvet_strings.xml")
+                        // VelvetGram end
                     },
                     project.fileTree("src/main/res/values") {
                         include("strings.xml")
+                        // VelvetGram start
+                        include("velvet_strings.xml")
+                        // VelvetGram end
                     }
                 )
 
                 localizationFiles.from(
                     telegramModule.fileTree("src/main/res") {
                         include("values-*/strings.xml")
+                        // VelvetGram start
+                        include("values-*/velvet_strings.xml")
+                        // VelvetGram end
                     },
                     project.fileTree("src/main/res") {
                         include("values-*/strings.xml")
+                        // VelvetGram start
+                        include("values-*/velvet_strings.xml")
+                        // VelvetGram end
                     }
                 )
 

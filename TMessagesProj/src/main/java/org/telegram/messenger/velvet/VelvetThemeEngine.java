@@ -16,9 +16,13 @@ import org.telegram.utils.glass.GlassEngine;
  * Zero-allocation O(1) color override engine for VelvetGram.
  *
  * Instead of running plugin scripts or hash-map lookups on every frame,
- * {@link #rebuildColorTable(Context)} precomputes two flat primitive arrays
- * indexed directly by {@code Theme.key_*} integers. Reads in
- * {@link #overrideColor(int, int)} cost a single volatile load and array read.
+ * {@link #rebuildColorTable(Context)} performs:
+ * 1. A universal HSV hue-shift pass across ALL {@code Theme.key_*} entries (excluding Telegram's
+ *    semantic rainbow/chart/code exclusions) so zero lingering blue fields remain anywhere in the app.
+ * 2. Curated high-contrast Velvet palette overrides for primary surfaces, buttons, switches,
+ *    outgoing gradient bubbles, and Pure AMOLED black dark themes.
+ *
+ * Reads in {@link #overrideColor(int, int)} cost a single volatile load and primitive array read.
  */
 public final class VelvetThemeEngine {
 
@@ -54,6 +58,18 @@ public final class VelvetThemeEngine {
             return table.colors[key];
         }
         return baseColor;
+    }
+
+    /**
+     * Recolors an arbitrary Telegram blue color on the fly when Velvet custom accent is active
+     * (used by {@link Theme#changeColorAccent(int)} and dynamic avatar/drawable helpers).
+     */
+    public static int recolorIfActive(int color) {
+        if (!VelvetConfig.customAccentEnabled && !VelvetConfig.materialYouEnabled) {
+            return color;
+        }
+        boolean isDark = Theme.getActiveTheme() != null && Theme.isCurrentThemeDark();
+        return VelvetColorMath.recolorBlueAccent(color, lastResolvedAccent, isDark);
     }
 
     /**
@@ -108,26 +124,68 @@ public final class VelvetThemeEngine {
             VelvetColorMath.VelvetPalette palette = VelvetColorMath.computePalette(rawAccent, isDark, amoled);
             lastResolvedAccent = palette.accent;
 
-            // Primary UI accent surfaces & text
+            // Pass 1: Universal blue-hue shift across EVERY Telegram Theme.key_* so no blue field is missed
+            for (int key = 0; key < count; key++) {
+                if (Theme.isVelvetAccentExcluded(key)) {
+                    continue;
+                }
+                int baseColor = Theme.getBaseColorForVelvet(key);
+                int shifted = VelvetColorMath.recolorBlueAccent(baseColor, palette.accent, isDark);
+                if (shifted != baseColor) {
+                    colors[key] = shifted;
+                    mask[key] = true;
+                }
+            }
+
+            // Pass 2: Curated high-contrast overrides for primary UI controls, text, buttons & chat bubbles
             put(colors, mask, Theme.key_windowBackgroundWhiteBlueHeader, palette.accent);
             put(colors, mask, Theme.key_windowBackgroundWhiteBlueText, palette.accent);
             put(colors, mask, Theme.key_windowBackgroundWhiteBlueText2, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteBlueText3, palette.accent);
             put(colors, mask, Theme.key_windowBackgroundWhiteBlueText4, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteBlueText5, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteBlueText6, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteBlueText7, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteBlueIcon, palette.accent);
             put(colors, mask, Theme.key_windowBackgroundWhiteValueText, palette.accent);
             put(colors, mask, Theme.key_windowBackgroundWhiteBlueButton, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteLinkText, palette.accent);
+            put(colors, mask, Theme.key_windowBackgroundWhiteInputFieldActivated, palette.accent);
+            put(colors, mask, Theme.key_dialogTextBlue, palette.accent);
             put(colors, mask, Theme.key_dialogTextBlue2, palette.accent);
+            put(colors, mask, Theme.key_dialogTextBlue4, palette.accent);
+            put(colors, mask, Theme.key_dialogTextLink, palette.accent);
+            put(colors, mask, Theme.key_dialogButton, palette.accent);
+            put(colors, mask, Theme.key_dialogCheckboxSquareBackground, palette.accent);
+            put(colors, mask, Theme.key_dialogRoundCheckBox, palette.accent);
+            put(colors, mask, Theme.key_dialogRadioBackgroundChecked, palette.accent);
+            put(colors, mask, Theme.key_dialogFloatingButton, palette.accent);
+            put(colors, mask, Theme.key_groupcreate_cursor, palette.accent);
+            put(colors, mask, Theme.key_contacts_inviteBackground, palette.accent);
 
-            // Tabs, FABs, buttons, counters, switches, checkboxes
+            // Tabs, glass bar tabs, FABs, buttons, counters, switches, checkboxes, progress
             put(colors, mask, Theme.key_actionBarTabActiveText, palette.accent);
             put(colors, mask, Theme.key_actionBarTabLine, palette.accent);
+            put(colors, mask, Theme.key_glass_tabSelected, palette.accent);
+            put(colors, mask, Theme.key_glass_tabSelectedText, palette.accent);
+            put(colors, mask, Theme.key_profile_tabSelectedText, palette.accent);
+            put(colors, mask, Theme.key_profile_tabSelectedLine, palette.accent);
+            put(colors, mask, Theme.key_chats_tabUnreadActiveBackground, palette.accent);
             put(colors, mask, Theme.key_chats_actionBackground, palette.accent);
             put(colors, mask, Theme.key_chats_actionPressedBackground, palette.accentPressed);
             put(colors, mask, Theme.key_chats_actionIcon, palette.textOnAccent);
             put(colors, mask, Theme.key_chats_unreadCounter, palette.accent);
             put(colors, mask, Theme.key_chats_unreadCounterText, palette.textOnAccent);
             put(colors, mask, Theme.key_chats_pinnedIcon, palette.accent);
+            put(colors, mask, Theme.key_chats_verifiedBackground, palette.accent);
+            put(colors, mask, Theme.key_chats_sentCheck, palette.accent);
+            put(colors, mask, Theme.key_chats_sentReadCheck, palette.accent);
             put(colors, mask, Theme.key_switchTrackChecked, palette.accent);
             put(colors, mask, Theme.key_switch2TrackChecked, palette.accent);
+            put(colors, mask, Theme.key_switchTrackBlue, palette.accentSoft);
+            put(colors, mask, Theme.key_switchTrackBlueChecked, palette.accent);
+            put(colors, mask, Theme.key_switchTrackBlueSelector, palette.accentSoft);
+            put(colors, mask, Theme.key_switchTrackBlueSelectorChecked, palette.accentSoft);
             put(colors, mask, Theme.key_checkboxSquareBackground, palette.accent);
             put(colors, mask, Theme.key_checkbox, palette.accent);
             put(colors, mask, Theme.key_radioBackgroundChecked, palette.accent);
@@ -138,11 +196,23 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_profile_actionIcon, palette.textOnAccent);
             put(colors, mask, Theme.key_avatar_backgroundActionBarBlue, palette.accent);
             put(colors, mask, Theme.key_player_progress, palette.accent);
+            put(colors, mask, Theme.key_player_buttonActive, palette.accent);
+            put(colors, mask, Theme.key_progressCircle, palette.accent);
+            put(colors, mask, Theme.key_fastScrollActive, palette.accent);
+            put(colors, mask, Theme.key_undo_cancelColor, palette.accent);
             put(colors, mask, Theme.key_chat_goDownButtonCounterBackground, palette.accent);
             put(colors, mask, Theme.key_chat_goDownButtonCounter, palette.textOnAccent);
 
-            // Chat accents & outgoing gradient bubbles
+            // Stories gradient rings tinted to Velvet accent
+            put(colors, mask, Theme.key_stories_circle1, palette.accent);
+            put(colors, mask, Theme.key_stories_circle2, VelvetColorMath.shiftGradientTone(palette.accent, true));
+            put(colors, mask, Theme.key_stories_circle_dialog1, palette.accent);
+            put(colors, mask, Theme.key_stories_circle_dialog2, VelvetColorMath.shiftGradientTone(palette.accent, true));
+
+            // Chat accents & outgoing gradient bubbles (including Classic-theme green sub-keys)
             put(colors, mask, Theme.key_chat_messagePanelSend, palette.accent);
+            put(colors, mask, Theme.key_chat_messagePanelVoiceBackground, palette.accent);
+            put(colors, mask, Theme.key_chat_messagePanelCursor, palette.accent);
             put(colors, mask, Theme.key_chat_replyPanelLine, palette.accent);
             put(colors, mask, Theme.key_chat_replyPanelName, palette.accent);
             put(colors, mask, Theme.key_chat_messageLinkIn, palette.accent);
@@ -153,6 +223,27 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_chat_outBubbleGradient2, palette.outBubble2);
             put(colors, mask, Theme.key_chat_outBubbleGradient3, palette.outBubble3);
             put(colors, mask, Theme.key_chat_messageTextOut, palette.outTextColor);
+            put(colors, mask, Theme.key_chat_outSentCheck, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outSentCheckRead, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outTimeText, VelvetColorMath.withAlpha(palette.outLinkColor, 200));
+            put(colors, mask, Theme.key_chat_outTimeSelectedText, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outReplyLine, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outReplyNameText, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outFileNameText, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outLoader, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outVoiceSeekbarFill, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outAudioSeekbarFill, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_compact_outAccent, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_compact_outAccentFill, palette.outLinkColor);
+
+            // Ensure ActionBar text & icons always maintain WCAG contrast if ActionBar was recolored from blue
+            if (Theme.key_actionBarDefault >= 0 && Theme.key_actionBarDefault < mask.length && mask[Theme.key_actionBarDefault]) {
+                int abColor = colors[Theme.key_actionBarDefault];
+                int abText = VelvetColorMath.deriveTextOnAccent(abColor);
+                put(colors, mask, Theme.key_actionBarDefaultTitle, abText);
+                put(colors, mask, Theme.key_actionBarDefaultIcon, abText);
+                put(colors, mask, Theme.key_actionBarDefaultSubtitle, VelvetColorMath.withAlpha(abText, 190));
+            }
         }
 
         if (amoled) {
@@ -169,6 +260,20 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_graySection, VelvetColorMath.COLOR_AMOLED_SECTION);
             put(colors, mask, Theme.key_divider, VelvetColorMath.COLOR_AMOLED_DIVIDER);
             put(colors, mask, Theme.key_chat_goDownButton, VelvetColorMath.COLOR_AMOLED_SURFACE);
+            put(colors, mask, Theme.key_chat_topPanelBackground, VelvetColorMath.COLOR_AMOLED_PANEL);
+            put(colors, mask, Theme.key_glass_targetMainTabs, VelvetColorMath.COLOR_AMOLED_SURFACE);
+            put(colors, mask, Theme.key_glass_targetMainTopPanel, VelvetColorMath.COLOR_AMOLED_SURFACE);
+        }
+
+        // Pass 4: Propagate overrides through Theme.fallbackKeys so alias keys inherit Velvet colors
+        for (int key = 0; key < count; key++) {
+            if (!mask[key] && !Theme.isVelvetAccentExcluded(key)) {
+                int fallbackKey = Theme.getFallbackKeyForVelvet(key);
+                if (fallbackKey >= 0 && fallbackKey < count && mask[fallbackKey]) {
+                    colors[key] = colors[fallbackKey];
+                    mask[key] = true;
+                }
+            }
         }
 
         lastBuiltDark = isDark;
@@ -186,6 +291,7 @@ public final class VelvetThemeEngine {
      * Rebuilds color tables if theme dark/light polarity changed.
      */
     public static void onThemeApplied(Context context) {
+        VelvetConfig.loadConfig();
         if (VelvetConfig.isThemeOverrideActive()) {
             rebuildColorTable(context);
         } else {
@@ -195,8 +301,6 @@ public final class VelvetThemeEngine {
 
     /**
      * Applies current VelvetConfig theme, blur, and geometry settings and refreshes all visible UI live.
-     * Delegates to {@link Theme#refreshThemeColors(boolean, boolean)} once to avoid duplicate rebuilds
-     * and redundant {@code didSetNewTheme} broadcasts.
      */
     public static void applyAndRefresh(Context context) {
         syncBubbleRadiusToTelegramPrefs();
@@ -207,6 +311,7 @@ public final class VelvetThemeEngine {
         }
         try {
             Theme.refreshThemeColors(true, true);
+            ThemeBind.updateAll();
         } catch (Throwable ignored) {
             rebuildColorTable(context);
         }

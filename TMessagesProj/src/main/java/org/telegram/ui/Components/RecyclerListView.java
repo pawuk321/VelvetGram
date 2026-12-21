@@ -3932,6 +3932,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         int sectionColor = (org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && Theme.isCurrentThemeDark())
                 ? org.telegram.messenger.velvet.VelvetColorMath.COLOR_AMOLED_SURFACE
                 : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassSectionCard(
+                    canvas, rect, topRadius, bottomRadius, alpha, sectionColor
+            );
+            return;
+        }
         sectionBackgroundPaint.setColor(multAlpha(sectionColor, alpha));
         // VelvetGram end
         if (topRadius <= 0 && bottomRadius <= 0) {

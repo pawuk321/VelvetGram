@@ -281,6 +281,11 @@ public class StoriesController {
     }
 
     public boolean hasStories() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.hideStories) {
+            return false;
+        }
+        // VelvetGram end
         return (dialogListStories != null && dialogListStories.size() > 0) || hasSelfStories();
     }
 
@@ -1329,6 +1334,11 @@ public class StoriesController {
         if (storyItem == null || userStories == null) {
             return false;
         }
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockStoryReadLocally()) {
+            return false;
+        }
+        // VelvetGram end
         final long dialogId = DialogObject.getPeerDialogId(userStories.peer);
         if (storyItem.justUploaded) {
             storyItem.justUploaded = false;

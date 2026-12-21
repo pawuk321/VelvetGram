@@ -526,7 +526,9 @@ public class MessagesController extends BaseController implements NotificationCe
     public String mapKey;
     public int maxMessageLength;
     public int getMaxMessageLength() {
-        return getUserConfig().isPremium() ? config.messageLengthLimitPremium.get() : config.messageLengthLimitDefault.get();
+        // VelvetGram start
+        return getUserConfig().isRealPremium() ? config.messageLengthLimitPremium.get() : config.messageLengthLimitDefault.get();
+        // VelvetGram end
     }
     public int maxCaptionLength;
     public boolean blockedCountry;
@@ -738,19 +740,27 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public int getCaptionMaxLengthLimit() {
-        return getUserConfig().isPremium() ? config.captionLengthLimitPremium.get() : config.captionLengthLimitDefault.get();
+        // VelvetGram start
+        return getUserConfig().isRealPremium() ? config.captionLengthLimitPremium.get() : config.captionLengthLimitDefault.get();
+        // VelvetGram end
     }
 
     public int getAboutLimit() {
-        return getUserConfig().isPremium() ? config.aboutLengthLimitPremium.get() : config.aboutLengthLimitDefault.get();
+        // VelvetGram start
+        return getUserConfig().isRealPremium() ? config.aboutLengthLimitPremium.get() : config.aboutLengthLimitDefault.get();
+        // VelvetGram end
     }
 
     public int getMaxUserReactionsCount() {
-        return getUserConfig().isPremium() ? config.reactionsUserMaxPremium.get() : config.reactionsUserMaxDefault.get();
+        // VelvetGram start
+        return getUserConfig().isRealPremium() ? config.reactionsUserMaxPremium.get() : config.reactionsUserMaxDefault.get();
+        // VelvetGram end
     }
 
     public int getChatReactionsCount() {
-        return getUserConfig().isPremium() ? config.reactionsInChatMax.get() : 1;
+        // VelvetGram start
+        return getUserConfig().isRealPremium() ? config.reactionsInChatMax.get() : 1;
+        // VelvetGram end
     }
 
     public int getChatMaxUniqReactions(long dialogId) {
@@ -762,6 +772,13 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
+        // VelvetGram start
+        if (currentUser != null && currentUser.self && !isSupportUser(currentUser)
+                && org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled
+                && org.telegram.messenger.velvet.VelvetConfig.localPremiumBadge) {
+            return true;
+        }
+        // VelvetGram end
         return currentUser != null && currentUser.premium && !isSupportUser(currentUser);
     }
 
@@ -4635,6 +4652,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isChatNoForwards(TLRPC.Chat chat) {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.allowSaveRestricted) {
+            return false;
+        }
+        // VelvetGram end
         if (chat == null) {
             return false;
         }
@@ -4660,6 +4682,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.allowSaveRestricted) {
+            return false;
+        }
+        // VelvetGram end
         if (userFull == null) {
             return false;
         }
@@ -8648,7 +8675,7 @@ public class MessagesController extends BaseController implements NotificationCe
         SimBindController.getInstance(currentAccount).onTimerTick();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!ignoreSetOnline && !org.telegram.messenger.velvet.VelvetGhostEngine.shouldForceOfflineLocally() && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -9519,6 +9546,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockTypingLocally()) {
+            return false;
+        }
+        // VelvetGram end
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
             return false;
         }
@@ -12651,6 +12683,12 @@ public class MessagesController extends BaseController implements NotificationCe
         if (mid == 0 || ttl < 0) {
             return;
         }
+        // VelvetGram start
+        if (taskId == 0 && org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockMessageReadLocally()
+                && !org.telegram.messenger.velvet.VelvetGhostEngine.isReadTemporarilyAllowed(dialogId, System.currentTimeMillis())) {
+            return;
+        }
+        // VelvetGram end
         if (DialogObject.isChatDialog(dialogId) && inputChannel == null) {
             inputChannel = getInputChannel(dialogId);
             if (inputChannel == null) {
@@ -12841,6 +12879,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockMessageReadLocally()
+                && !org.telegram.messenger.velvet.VelvetGhostEngine.isReadTemporarilyAllowed(dialogId, System.currentTimeMillis())) {
+            return;
+        }
+        // VelvetGram end
         boolean createReadTask;
 
         if (threadId != 0) {

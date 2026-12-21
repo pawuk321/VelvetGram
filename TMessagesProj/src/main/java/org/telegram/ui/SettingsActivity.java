@@ -532,7 +532,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setText(UserObject.getUserName(user));
         final StringBuilder sb = new StringBuilder();
         if (user != null) {
-            sb.append(PhoneFormat.getInstance().format("+" + user.phone));
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.hidePhoneNumber) {
+                sb.append(getString(R.string.VelvetPhoneHidden));
+            } else {
+                sb.append(PhoneFormat.getInstance().format("+" + user.phone));
+            }
+            // VelvetGram end
         }
         final String username = UserObject.getPublicUsername(user);
         if (username != null) {
@@ -611,6 +617,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onResume() {
         super.onResume();
+        // VelvetGram start
+        setInfo();
+        // VelvetGram end
         if (listView.adapter != null) {
             listView.adapter.update(false);
         }
@@ -798,7 +807,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         // VelvetGram start
+        items.add(UItem.asHeader(getString(R.string.VelvetHubHeader)));
         items.add(SettingCell.Factory.of(100, 0xFF9C4DFF, 0xFF5E35B1, R.drawable.settings_chat, getString(R.string.VelvetDesignTitle), getString(R.string.VelvetDesignSubtitle)));
+        items.add(SettingCell.Factory.of(101, 0xFF6366F1, 0xFF3730A3, R.drawable.msg_stories_stealth, getString(R.string.VelvetGhostTitle), getString(org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled ? R.string.VelvetGhostSubtitleOn : R.string.VelvetGhostSubtitleOff)));
+        items.add(SettingCell.Factory.of(102, 0xFFEC4899, 0xFF9D174D, R.drawable.settings_premium, getString(R.string.VelvetFeaturesTitle), getString(R.string.VelvetFeaturesSubtitle)));
         items.add(UItem.asShadow(null));
         // VelvetGram end
 
@@ -922,6 +934,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             // VelvetGram start
             case 100:
                 presentSettingFragment(new org.telegram.ui.velvet.VelvetDesignActivity());
+                break;
+            case 101:
+                presentSettingFragment(new org.telegram.ui.velvet.VelvetGhostActivity());
+                break;
+            case 102:
+                presentSettingFragment(new org.telegram.ui.velvet.VelvetFeaturesActivity());
                 break;
             // VelvetGram end
             case 1:

@@ -509,6 +509,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public ActionBarMenuItem searchItem;
     private ActionBarMenuItem optionsItem;
     private ActionBarMenuItem speedItem;
+    // VelvetGram start
+    private ActionBarMenuItem velvetGhostItem;
+
+    private void updateVelvetGhostIcon() {
+        if (velvetGhostItem == null || velvetGhostItem.getIconView() == null) {
+            return;
+        }
+        boolean active = org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled;
+        int color = active
+                ? getThemedColor(Theme.key_chats_actionBackground)
+                : Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.58f);
+        velvetGhostItem.getIconView().setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        velvetGhostItem.setAlpha(active ? 1.0f : 0.85f);
+    }
+    // VelvetGram end
     public static boolean switchingTheme;
     private ActionBarMenuItem doneItem;
     private ProxyDrawable proxyDrawable;
@@ -3221,7 +3236,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             speedItem.setOnClickListener(v -> showDialog(new PremiumFeatureBottomSheet(DialogsActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_DOWNLOAD_SPEED, true)));
 
             fragmentSearchField.addAdditionalIcon(speedItem);
+            // VelvetGram start
+            velvetGhostItem = menu.addItem(-48, R.drawable.msg_stories_stealth);
+            AndroidUtilities.removeFromParent(velvetGhostItem);
+            velvetGhostItem.setContentDescription(getString(R.string.VelvetGhostTitle));
+            velvetGhostItem.setOnClickListener(v -> {
+                boolean enabled = org.telegram.messenger.velvet.VelvetGhostEngine.toggleGhostMode(currentAccount);
+                updateVelvetGhostIcon();
+                BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(
+                        R.drawable.msg_stories_stealth,
+                        getString(enabled ? R.string.VelvetGhostToastOn : R.string.VelvetGhostToastOff)
+                ).show();
+            });
+            velvetGhostItem.setOnLongClickListener(v -> {
+                presentFragment(new org.telegram.ui.velvet.VelvetGhostActivity());
+                return true;
+            });
+            fragmentSearchField.addAdditionalIcon(velvetGhostItem);
+            // VelvetGram end
             fragmentSearchField.updateColors();
+            // VelvetGram start
+            updateVelvetGhostIcon();
+            // VelvetGram end
         }
 
         fragmentSearchField.setCloseButtonOnClickListener(() -> {
@@ -7010,6 +7046,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        // VelvetGram start
+        updateVelvetGhostIcon();
+        // VelvetGram end
         listViewTick();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();
@@ -14555,6 +14594,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     // actionModeCloseView: colors are kept by its ThemeBind bindings
                     if (fragmentSearchField != null) {
                         fragmentSearchField.updateColors();
+                        // VelvetGram start
+                        updateVelvetGhostIcon();
+                        // VelvetGram end
                     }
     }
 

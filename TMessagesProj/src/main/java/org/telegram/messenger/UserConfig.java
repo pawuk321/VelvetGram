@@ -577,8 +577,23 @@ public class UserConfig extends BaseController {
         if (user == null) {
             return false;
         }
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled) {
+            return true;
+        }
+        // VelvetGram end
         return user.premium;
     }
+
+    // VelvetGram start
+    public boolean isRealPremium() {
+        TLRPC.User user = currentUser;
+        if (user == null) {
+            return false;
+        }
+        return user.premium;
+    }
+    // VelvetGram end
 
     public Long getEmojiStatus() {
         return UserObject.getEmojiStatusDocumentId(currentUser);

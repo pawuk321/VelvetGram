@@ -22,6 +22,9 @@ class TelegramBuildPlugin : Plugin<Project> {
                 localizationFiles.from(
                     project.fileTree("src/main/res") {
                         include("values-*/strings.xml")
+                        // VelvetGram start
+                        include("values-*/velvet_strings.xml")
+                        // VelvetGram end
                     }
                 )
 

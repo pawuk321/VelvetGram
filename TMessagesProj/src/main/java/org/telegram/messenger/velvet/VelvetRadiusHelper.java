@@ -94,7 +94,7 @@ public final class VelvetRadiusHelper {
      * At default 75%, returns ~1.0f; range is [0.20f, 1.35f] when enabled, 0f when blur is disabled.
      */
     public static float getLiquidGlassIntensityMultiplier() {
-        if (!VelvetConfig.frostedBlurEnabled) {
+        if (!VelvetConfig.isLiquidGlassActive()) {
             return 0f;
         }
         int clamped = VelvetConfig.clamp(
@@ -102,7 +102,7 @@ public final class VelvetRadiusHelper {
                 VelvetConfig.MIN_BLUR_INTENSITY,
                 VelvetConfig.MAX_BLUR_INTENSITY
         );
-        return 0.20f + (clamped / 100.0f) * 1.15f;
+        return 0.25f + (clamped / 100.0f) * 1.15f;
     }
 
     /**

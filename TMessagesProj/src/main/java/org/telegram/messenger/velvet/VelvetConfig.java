@@ -65,7 +65,8 @@ public final class VelvetConfig {
     public static volatile boolean materialYouEnabled = false;
     public static volatile boolean pureAmoledEnabled = false;
     public static volatile boolean frostedBlurEnabled = true;
-    public static volatile int blurIntensity = 75;
+    public static volatile boolean liquidGlassEnabled = true;
+    public static volatile int blurIntensity = 78;
 
     public static volatile int avatarRadiusDp = 16;
     public static volatile int bubbleRadiusDp = 18;
@@ -78,9 +79,26 @@ public final class VelvetConfig {
     public static volatile boolean listEntranceAnimation = true;
     public static volatile int animationStyle = ANIM_VELVET_SPRING;
 
+    // Local Premium & Power Features
+    public static volatile boolean localPremiumEnabled = true;
+    public static volatile boolean localPremiumBadge = true;
     public static volatile boolean hideSponsoredMessages = true;
     public static volatile boolean unlockAllAppIcons = true;
     public static volatile boolean hidePremiumUpsells = false;
+    public static volatile boolean allowSaveRestricted = true;
+    public static volatile boolean hidePhoneNumber = false;
+    public static volatile boolean showSecondsInTime = false;
+    public static volatile boolean confirmBeforeCall = true;
+    public static volatile boolean hideStories = false;
+
+    // Ghost Mode (AyuGram-style stealth)
+    public static volatile boolean ghostModeEnabled = false;
+    public static volatile boolean ghostDontReadMessages = true;
+    public static volatile boolean ghostDontReadStories = true;
+    public static volatile boolean ghostDontSendOnline = true;
+    public static volatile boolean ghostDontSendTyping = true;
+    public static volatile boolean ghostOfflineAfterSend = true;
+    public static volatile boolean ghostReadOnSend = false;
 
     /**
      * Monotonic revision bumped whenever geometry, blur, or theme settings mutate.
@@ -109,6 +127,18 @@ public final class VelvetConfig {
         return avatarRadiusDp < MAX_AVATAR_RADIUS_DP;
     }
 
+    public static boolean isLiquidGlassActive() {
+        return frostedBlurEnabled && liquidGlassEnabled;
+    }
+
+    public static boolean isAnyGhostProtectionActive() {
+        return ghostModeEnabled && (ghostDontReadMessages
+                || ghostDontReadStories
+                || ghostDontSendOnline
+                || ghostDontSendTyping
+                || ghostOfflineAfterSend);
+    }
+
     public static synchronized void loadConfig() {
         if (loaded) {
             return;
@@ -124,7 +154,8 @@ public final class VelvetConfig {
         materialYouEnabled = prefs.getBoolean("materialYouEnabled", false);
         pureAmoledEnabled = prefs.getBoolean("pureAmoledEnabled", false);
         frostedBlurEnabled = prefs.getBoolean("frostedBlurEnabled", true);
-        blurIntensity = clamp(prefs.getInt("blurIntensity", 75), MIN_BLUR_INTENSITY, MAX_BLUR_INTENSITY);
+        liquidGlassEnabled = prefs.getBoolean("liquidGlassEnabled", true);
+        blurIntensity = clamp(prefs.getInt("blurIntensity", 78), MIN_BLUR_INTENSITY, MAX_BLUR_INTENSITY);
 
         avatarRadiusDp = clamp(prefs.getInt("avatarRadiusDp", 16), MIN_AVATAR_RADIUS_DP, MAX_AVATAR_RADIUS_DP);
         bubbleRadiusDp = clamp(prefs.getInt("bubbleRadiusDp", 18), MIN_BUBBLE_RADIUS_DP, MAX_BUBBLE_RADIUS_DP);
@@ -137,13 +168,32 @@ public final class VelvetConfig {
         listEntranceAnimation = prefs.getBoolean("listEntranceAnimation", true);
         animationStyle = clamp(prefs.getInt("animationStyle", ANIM_VELVET_SPRING), ANIM_OFF, ANIM_BOUNCY);
 
+        localPremiumEnabled = prefs.getBoolean("localPremiumEnabled", true);
+        localPremiumBadge = prefs.getBoolean("localPremiumBadge", true);
         hideSponsoredMessages = prefs.getBoolean("hideSponsoredMessages", true);
         unlockAllAppIcons = prefs.getBoolean("unlockAllAppIcons", true);
         hidePremiumUpsells = prefs.getBoolean("hidePremiumUpsells", false);
+        allowSaveRestricted = prefs.getBoolean("allowSaveRestricted", true);
+        hidePhoneNumber = prefs.getBoolean("hidePhoneNumber", false);
+        showSecondsInTime = prefs.getBoolean("showSecondsInTime", false);
+        confirmBeforeCall = prefs.getBoolean("confirmBeforeCall", true);
+        hideStories = prefs.getBoolean("hideStories", false);
+
+        ghostModeEnabled = prefs.getBoolean("ghostModeEnabled", false);
+        ghostDontReadMessages = prefs.getBoolean("ghostDontReadMessages", true);
+        ghostDontReadStories = prefs.getBoolean("ghostDontReadStories", true);
+        ghostDontSendOnline = prefs.getBoolean("ghostDontSendOnline", true);
+        ghostDontSendTyping = prefs.getBoolean("ghostDontSendTyping", true);
+        ghostOfflineAfterSend = prefs.getBoolean("ghostOfflineAfterSend", true);
+        ghostReadOnSend = prefs.getBoolean("ghostReadOnSend", false);
 
         SharedConfig.bubbleRadius = bubbleRadiusDp;
         configRevision++;
         loaded = true;
+        try {
+            VelvetThemeEngine.onThemeApplied(ctx);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void bumpRevision() {
@@ -163,6 +213,7 @@ public final class VelvetConfig {
                 .putBoolean("materialYouEnabled", materialYouEnabled)
                 .putBoolean("pureAmoledEnabled", pureAmoledEnabled)
                 .putBoolean("frostedBlurEnabled", frostedBlurEnabled)
+                .putBoolean("liquidGlassEnabled", liquidGlassEnabled)
                 .putInt("blurIntensity", blurIntensity)
                 .putInt("avatarRadiusDp", avatarRadiusDp)
                 .putInt("bubbleRadiusDp", bubbleRadiusDp)
@@ -173,9 +224,23 @@ public final class VelvetConfig {
                 .putBoolean("sendBounceAnimation", sendBounceAnimation)
                 .putBoolean("listEntranceAnimation", listEntranceAnimation)
                 .putInt("animationStyle", animationStyle)
+                .putBoolean("localPremiumEnabled", localPremiumEnabled)
+                .putBoolean("localPremiumBadge", localPremiumBadge)
                 .putBoolean("hideSponsoredMessages", hideSponsoredMessages)
                 .putBoolean("unlockAllAppIcons", unlockAllAppIcons)
                 .putBoolean("hidePremiumUpsells", hidePremiumUpsells)
+                .putBoolean("allowSaveRestricted", allowSaveRestricted)
+                .putBoolean("hidePhoneNumber", hidePhoneNumber)
+                .putBoolean("showSecondsInTime", showSecondsInTime)
+                .putBoolean("confirmBeforeCall", confirmBeforeCall)
+                .putBoolean("hideStories", hideStories)
+                .putBoolean("ghostModeEnabled", ghostModeEnabled)
+                .putBoolean("ghostDontReadMessages", ghostDontReadMessages)
+                .putBoolean("ghostDontReadStories", ghostDontReadStories)
+                .putBoolean("ghostDontSendOnline", ghostDontSendOnline)
+                .putBoolean("ghostDontSendTyping", ghostDontSendTyping)
+                .putBoolean("ghostOfflineAfterSend", ghostOfflineAfterSend)
+                .putBoolean("ghostReadOnSend", ghostReadOnSend)
                 .apply();
     }
 
@@ -192,7 +257,8 @@ public final class VelvetConfig {
                 materialYouEnabled = false;
                 pureAmoledEnabled = false;
                 frostedBlurEnabled = true;
-                blurIntensity = 75;
+                liquidGlassEnabled = true;
+                blurIntensity = 78;
                 avatarRadiusDp = 16;
                 bubbleRadiusDp = 18;
                 cardRadiusDp = 20;
@@ -210,6 +276,7 @@ public final class VelvetConfig {
                 materialYouEnabled = false;
                 pureAmoledEnabled = false;
                 frostedBlurEnabled = true;
+                liquidGlassEnabled = true;
                 blurIntensity = 95;
                 avatarRadiusDp = 18;
                 bubbleRadiusDp = 20;
@@ -228,7 +295,8 @@ public final class VelvetConfig {
                 materialYouEnabled = false;
                 pureAmoledEnabled = true;
                 frostedBlurEnabled = true;
-                blurIntensity = 60;
+                liquidGlassEnabled = true;
+                blurIntensity = 65;
                 avatarRadiusDp = 14;
                 bubbleRadiusDp = 16;
                 cardRadiusDp = 18;
@@ -245,7 +313,8 @@ public final class VelvetConfig {
                 materialYouEnabled = true;
                 pureAmoledEnabled = false;
                 frostedBlurEnabled = true;
-                blurIntensity = 70;
+                liquidGlassEnabled = true;
+                blurIntensity = 75;
                 avatarRadiusDp = 18;
                 bubbleRadiusDp = 20;
                 cardRadiusDp = 22;
@@ -263,7 +332,8 @@ public final class VelvetConfig {
                 materialYouEnabled = false;
                 pureAmoledEnabled = false;
                 frostedBlurEnabled = true;
-                blurIntensity = 65;
+                liquidGlassEnabled = true;
+                blurIntensity = 68;
                 avatarRadiusDp = 22;
                 bubbleRadiusDp = 22;
                 cardRadiusDp = 24;
@@ -281,6 +351,7 @@ public final class VelvetConfig {
                 materialYouEnabled = false;
                 pureAmoledEnabled = false;
                 frostedBlurEnabled = true;
+                liquidGlassEnabled = false;
                 blurIntensity = 50;
                 avatarRadiusDp = MAX_AVATAR_RADIUS_DP;
                 bubbleRadiusDp = 17;
@@ -364,9 +435,27 @@ public final class VelvetConfig {
 
     public static void resetDefaults() {
         applyPresetValues(PRESET_VELVET_NOIR);
+        localPremiumEnabled = true;
+        localPremiumBadge = true;
         hideSponsoredMessages = true;
         unlockAllAppIcons = true;
         hidePremiumUpsells = false;
+        allowSaveRestricted = true;
+        hidePhoneNumber = false;
+        showSecondsInTime = false;
+        confirmBeforeCall = true;
+        hideStories = false;
+        saveConfig();
+    }
+
+    public static void resetGhostDefaults() {
+        ghostModeEnabled = false;
+        ghostDontReadMessages = true;
+        ghostDontReadStories = true;
+        ghostDontSendOnline = true;
+        ghostDontSendTyping = true;
+        ghostOfflineAfterSend = true;
+        ghostReadOnSend = false;
         saveConfig();
     }
 }

@@ -278,6 +278,12 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             iBlur3Background.draw(canvas);
         }
         super.draw(canvas);
+        // VelvetGram start
+        if (!isSubButton && org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+            float rad = velvetAppliedFabRadiusPx < 0 ? Math.min(getWidth(), getHeight()) / 2f : velvetAppliedFabRadiusPx;
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassOverlayOnBounds(canvas, getWidth(), getHeight(), rad);
+        }
+        // VelvetGram end
     }
 
     @Override

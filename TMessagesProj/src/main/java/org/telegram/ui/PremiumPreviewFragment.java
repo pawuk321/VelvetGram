@@ -1457,7 +1457,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             showAdsInfoRow = rowCount++;
         }
 
-        AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isPremium() || currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium, 1f, false);
+        // VelvetGram start
+        AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isRealPremium() || currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium, 1f, false);
+        // VelvetGram end
 
         int buttonHeight = buttonContainer.getVisibility() == View.VISIBLE ? dp(64) : 0;
         layoutManager.setAdditionalHeight(buttonHeight + statusBarHeight - dp(16));
@@ -1933,7 +1935,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                         }
                     }
 
-                    AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isPremium() || currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium);
+                    // VelvetGram start
+                    AndroidUtilities.updateViewVisibilityAnimated(buttonContainer, !getUserConfig().isRealPremium() || currentSubscriptionTier != null && currentSubscriptionTier.getMonths() < subscriptionTiers.get(selectedTierIndex).getMonths() && !forcePremium);
+                    // VelvetGram end
                 }
             });
             Path path = new Path();
@@ -1988,9 +1992,11 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
             long pricePerYearMax = 0;
             if (getMediaDataController().getPremiumPromo() != null) {
                 for (TLRPC.TL_premiumSubscriptionOption option : getMediaDataController().getPremiumPromo().period_options) {
-                    if (getUserConfig().isPremium() && !option.can_purchase_upgrade && !option.current) {
+                    // VelvetGram start
+                    if (getUserConfig().isRealPremium() && !option.can_purchase_upgrade && !option.current) {
                         continue;
                     }
+                    // VelvetGram end
 
                     SubscriptionTier subscriptionTier = new SubscriptionTier(option);
                     subscriptionTiers.add(subscriptionTier);
@@ -2009,7 +2015,9 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                     }
                 }
             }
-            if (BuildVars.useInvoiceBilling() && getUserConfig().isPremium()) {
+            // VelvetGram start
+            if (BuildVars.useInvoiceBilling() && getUserConfig().isRealPremium()) {
+            // VelvetGram end
                 subscriptionTiers.clear();
                 currentSubscriptionTier = null;
             } else if (!BuildVars.useInvoiceBilling() && currentSubscriptionTier != null && !Objects.equals(BillingController.getInstance().getLastPremiumTransaction(),
@@ -2076,10 +2084,14 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         public void updateText() {
             if (type == FEATURES_PREMIUM) {
                 titleView.setText(getString(forcePremium ? R.string.TelegramPremiumSubscribedTitle : R.string.TelegramPremium));
-                subtitleView.setText(AndroidUtilities.replaceTags(getString(getUserConfig().isPremium() || forcePremium ? R.string.TelegramPremiumSubscribedSubtitle : R.string.TelegramPremiumSubtitle)));
+                // VelvetGram start
+                subtitleView.setText(AndroidUtilities.replaceTags(getString(getUserConfig().isRealPremium() || forcePremium ? R.string.TelegramPremiumSubscribedSubtitle : R.string.TelegramPremiumSubtitle)));
+                // VelvetGram end
             } else if (type == FEATURES_BUSINESS) {
                 titleView.setText(getString(forcePremium ? R.string.TelegramPremiumSubscribedTitle : R.string.TelegramBusiness));
-                subtitleView.setText(AndroidUtilities.replaceTags(getString(getUserConfig().isPremium() || forcePremium ? R.string.TelegramBusinessSubscribedSubtitleTemp : R.string.TelegramBusinessSubtitleTemp)));
+                // VelvetGram start
+                subtitleView.setText(AndroidUtilities.replaceTags(getString(getUserConfig().isRealPremium() || forcePremium ? R.string.TelegramBusinessSubscribedSubtitleTemp : R.string.TelegramBusinessSubtitleTemp)));
+                // VelvetGram end
             }
             subtitleView.getLayoutParams().width = Math.min(AndroidUtilities.displaySize.x - dp(42), HintView2.cutInFancyHalf(subtitleView.getText(), subtitleView.getPaint()));
             boolean tierNotVisible = forcePremium || BuildVars.IS_BILLING_UNAVAILABLE || IS_PREMIUM_TIERS_UNAVAILABLE || subscriptionTiers.size() <= 1;
@@ -2133,9 +2145,11 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         if (premiumButtonView == null) {
             return;
         }
-        if (getUserConfig().isPremium() && currentSubscriptionTier != null && selectedTierIndex < subscriptionTiers.size() && subscriptionTiers.get(selectedTierIndex).getMonths() < currentSubscriptionTier.getMonths()) {
+        // VelvetGram start
+        if (getUserConfig().isRealPremium() && currentSubscriptionTier != null && selectedTierIndex < subscriptionTiers.size() && subscriptionTiers.get(selectedTierIndex).getMonths() < currentSubscriptionTier.getMonths()) {
             return;
         }
+        // VelvetGram end
         if (LocaleController.isRTL) {
             animated = false;
         }
