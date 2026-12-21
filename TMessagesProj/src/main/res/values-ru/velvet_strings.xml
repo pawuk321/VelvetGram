@@ -53,4 +53,9 @@
     <string name="VelvetResetDefaultsConfirm">Вернуть все цвета, радиусы, размытие и анимации к профилю Velvet Noir?</string>
     <string name="VelvetResetDone">Дизайн VelvetGram сброшен по умолчанию</string>
     <string name="VelvetDesignFooter">Модуль дизайна VelvetGram встроен нативно в движок отрисовки с O(1) палитрой и аппаратной SpringAnimation — без тяжёлых плагинов и фризов.</string>
+
+    <string name="VelvetLoginDefaultAppIdError">Telegram отклонил вход, так как этот APK собран со стандартным официальным APP_ID=4. Создайте свои VELVET_APP_ID и VELVET_APP_HASH на my.telegram.org/apps, добавьте их в GitHub Secrets и пересоберите APK.</string>
+    <string name="VelvetLoginSendCodeError">Не удалось отправить код входа. Проверьте интернет, VPN/прокси или настройки API.</string>
+    <string name="VelvetLoginTimeoutOffline">Не удалось подключиться к серверам Telegram. Проверьте интернет или настройте VPN/прокси через значок щита в правом верхнем углу.</string>
+    <string name="VelvetLoginTimeoutServer">Сервер Telegram не ответил вовремя. Попробуйте ещё раз или проверьте VPN/прокси.</string>
 </resources>

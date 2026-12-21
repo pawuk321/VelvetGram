@@ -53,4 +53,9 @@
     <string name="VelvetResetDefaultsConfirm">Restore all colors, corner radii, blur, and animation settings to Velvet Noir defaults?</string>
     <string name="VelvetResetDone">VelvetGram Design restored to defaults</string>
     <string name="VelvetDesignFooter">VelvetGram Design runs natively inside Telegram\'s renderer with O(1) color lookups and hardware-accelerated SpringAnimation physics — zero plugin lag.</string>
+
+    <string name="VelvetLoginDefaultAppIdError">Telegram rejected this login because this APK was built with the default official APP_ID=4. Create your own VELVET_APP_ID and VELVET_APP_HASH at my.telegram.org/apps, add them to GitHub Secrets, and rebuild the APK.</string>
+    <string name="VelvetLoginSendCodeError">Could not send the login code. Check your internet connection, VPN/proxy, or API credentials.</string>
+    <string name="VelvetLoginTimeoutOffline">Could not connect to Telegram servers. Check your internet connection or configure a VPN/proxy using the shield icon in the top-right corner.</string>
+    <string name="VelvetLoginTimeoutServer">Telegram did not respond in time. Please try again or check your VPN/proxy settings.</string>
 </resources>

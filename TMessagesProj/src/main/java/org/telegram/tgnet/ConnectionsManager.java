@@ -78,6 +78,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.net.ssl.SSLException;
@@ -1557,37 +1558,64 @@ public class ConnectionsManager extends BaseController {
         AndroidUtilities.runOnUIThread(() -> {
             long start = System.currentTimeMillis();
             FileLog.d("account"+currentAccount+": server requests integrity classic check with project = "+project+" nonce = " + nonce);
-            IntegrityManager integrityManager = IntegrityManagerFactory.create(ApplicationLoader.applicationContext);
+            // VelvetGram start
+            final AtomicBoolean completed = new AtomicBoolean(false);
+            final Runnable[] timeoutRef = new Runnable[1];
+            final Utilities.Callback<String> finish = token -> {
+                if (!completed.compareAndSet(false, true)) {
+                    return;
+                }
+                if (timeoutRef[0] != null) {
+                    AndroidUtilities.cancelRunOnUIThread(timeoutRef[0]);
+                }
+                try {
+                    native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, token);
+                } catch (Exception e) {
+                    FileLog.e("receivedIntegrityCheckClassic failed", e);
+                }
+            };
             final long project_id;
             try {
                 project_id = Long.parseLong(project);
             } catch (Exception e) {
                 FileLog.d("account"+currentAccount+": integrity check failes to parse project id");
-                native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_NOPROJECT");
+                finish.run("PLAYINTEGRITY_FAILED_EXCEPTION_NOPROJECT");
                 return;
             }
-            Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(project_id).build());
-            integrityTokenResponse
-                .addOnSuccessListener(r -> {
-                    final String token = r.token();
+            timeoutRef[0] = () -> {
+                FileLog.e("account"+currentAccount+": integrity check timed out in " + (System.currentTimeMillis() - start) + "ms");
+                finish.run("PLAYINTEGRITY_FAILED_EXCEPTION_TIMEOUT");
+            };
+            AndroidUtilities.runOnUIThread(timeoutRef[0], org.telegram.messenger.velvet.VelvetLoginHelper.VERIFICATION_TIMEOUT_MS);
+            try {
+                IntegrityManager integrityManager = IntegrityManagerFactory.create(ApplicationLoader.applicationContext);
+                Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(project_id).build());
+                integrityTokenResponse
+                    .addOnSuccessListener(r -> {
+                        final String token = r != null ? r.token() : null;
 
-                    if (token == null) {
-                        FileLog.e("account"+currentAccount+": integrity check gave null token in " + (System.currentTimeMillis() - start) + "ms");
-                        native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_NULL");
-                        return;
-                    }
+                        if (token == null) {
+                            FileLog.e("account"+currentAccount+": integrity check gave null token in " + (System.currentTimeMillis() - start) + "ms");
+                            finish.run("PLAYINTEGRITY_FAILED_EXCEPTION_NULL");
+                            return;
+                        }
 
-                    FileLog.d("account"+currentAccount+": integrity check successfully gave token: " + token + " in " + (System.currentTimeMillis() - start) + "ms");
-                    try {
-                        native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, token);
-                    } catch (Exception e) {
-                        FileLog.e("receivedIntegrityCheckClassic failed", e);
-                    }
-                })
-                .addOnFailureListener(e -> {
-                    FileLog.e("account"+currentAccount+": integrity check failed to give a token in " + (System.currentTimeMillis() - start) + "ms", e);
-                    native_receivedIntegrityCheckClassic(currentAccount, requestToken, nonce, "PLAYINTEGRITY_FAILED_EXCEPTION_" + LoginActivity.errorString(e));
-                });
+                        FileLog.d("account"+currentAccount+": integrity check successfully gave token: " + token + " in " + (System.currentTimeMillis() - start) + "ms");
+                        finish.run(token);
+                    })
+                    .addOnFailureListener(e -> {
+                        FileLog.e("account"+currentAccount+": integrity check failed to give a token in " + (System.currentTimeMillis() - start) + "ms", e);
+                        finish.run("PLAYINTEGRITY_FAILED_EXCEPTION_" + LoginActivity.errorString(e));
+                    })
+                    .addOnCanceledListener(() -> {
+                        FileLog.e("account"+currentAccount+": integrity check canceled in " + (System.currentTimeMillis() - start) + "ms");
+                        finish.run("PLAYINTEGRITY_FAILED_EXCEPTION_CANCELED");
+                    });
+            } catch (Throwable e) {
+                FileLog.e("account"+currentAccount+": integrity check threw synchronously in " + (System.currentTimeMillis() - start) + "ms", e);
+                finish.run("PLAYINTEGRITY_FAILED_EXCEPTION_" + LoginActivity.errorString(e));
+            }
+            // VelvetGram end
         });
     }
 

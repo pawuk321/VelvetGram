@@ -170,11 +170,23 @@ android {
 
         // VelvetGram start
         def velvetAppIdRaw = System.getenv("VELVET_APP_ID") ?: getProps("VELVET_APP_ID")
-        def velvetAppId = (velvetAppIdRaw != null && velvetAppIdRaw.toString().trim().isInteger()) ? velvetAppIdRaw.toString().trim() : "4"
         def velvetAppHashRaw = System.getenv("VELVET_APP_HASH") ?: getProps("VELVET_APP_HASH")
-        def velvetAppHash = (velvetAppHashRaw != null && !velvetAppHashRaw.toString().trim().isEmpty()) ? velvetAppHashRaw.toString().trim() : "014b35b6184100b085b0d0572f9b5103"
+        def velvetAppIdClean = velvetAppIdRaw != null ? velvetAppIdRaw.toString().trim().replaceAll('^["\']|["\']$', '').trim() : ""
+        def velvetAppHashClean = velvetAppHashRaw != null ? velvetAppHashRaw.toString().trim().replaceAll('^["\']|["\']$', '').trim().replaceAll('[\\r\\n"\\\\]', '') : ""
+        def velvetAppIdParsed = -1L
+        if (velvetAppIdClean.matches('\\d{1,10}')) {
+            velvetAppIdParsed = Long.parseLong(velvetAppIdClean, 10)
+        }
+        def velvetAppIdValid = velvetAppIdParsed > 0L && velvetAppIdParsed <= Integer.MAX_VALUE
+        def velvetHasCustomCreds = velvetAppIdValid && !velvetAppHashClean.isEmpty() && velvetAppIdParsed != 4L
+        def velvetAppId = velvetHasCustomCreds ? String.valueOf((int) velvetAppIdParsed) : "4"
+        def velvetAppHash = velvetHasCustomCreds ? velvetAppHashClean : "014b35b6184100b085b0d0572f9b5103"
+        if (!velvetHasCustomCreds) {
+            logger.warn("VelvetGram: VELVET_APP_ID/VELVET_APP_HASH not configured; falling back to default APP_ID=4. Telegram may reject phone login on unofficial builds until personal credentials from my.telegram.org/apps are set.")
+        }
         buildConfigField "int", "VELVET_APP_ID", velvetAppId
         buildConfigField "String", "VELVET_APP_HASH", "\"" + velvetAppHash + "\""
+        buildConfigField "boolean", "VELVET_USING_DEFAULT_APP_ID", (!velvetHasCustomCreds).toString()
         // VelvetGram end
 
         externalNativeBuild {
