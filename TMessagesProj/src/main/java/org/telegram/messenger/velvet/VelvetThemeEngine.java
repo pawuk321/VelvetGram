@@ -157,11 +157,16 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_dialogTextLink, palette.accent);
             put(colors, mask, Theme.key_dialogButton, palette.accent);
             put(colors, mask, Theme.key_dialogCheckboxSquareBackground, palette.accent);
+            put(colors, mask, Theme.key_dialogCheckboxSquareCheck, palette.textOnAccent);
             put(colors, mask, Theme.key_dialogRoundCheckBox, palette.accent);
+            put(colors, mask, Theme.key_dialogRoundCheckBoxCheck, palette.textOnAccent);
             put(colors, mask, Theme.key_dialogRadioBackgroundChecked, palette.accent);
             put(colors, mask, Theme.key_dialogFloatingButton, palette.accent);
+            put(colors, mask, Theme.key_dialogFloatingButtonPressed, palette.accentPressed);
+            put(colors, mask, Theme.key_dialogFloatingIcon, palette.textOnAccent);
             put(colors, mask, Theme.key_groupcreate_cursor, palette.accent);
             put(colors, mask, Theme.key_contacts_inviteBackground, palette.accent);
+            put(colors, mask, Theme.key_contacts_inviteText, palette.textOnAccent);
 
             // Tabs, glass bar tabs, FABs, buttons, counters, switches, checkboxes, progress
             put(colors, mask, Theme.key_actionBarTabActiveText, palette.accent);
@@ -178,6 +183,9 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_chats_unreadCounterText, palette.textOnAccent);
             put(colors, mask, Theme.key_chats_pinnedIcon, palette.accent);
             put(colors, mask, Theme.key_chats_verifiedBackground, palette.accent);
+            put(colors, mask, Theme.key_chats_verifiedCheck, palette.textOnAccent);
+            put(colors, mask, Theme.key_profile_verifiedBackground, palette.accent);
+            put(colors, mask, Theme.key_profile_verifiedCheck, palette.textOnAccent);
             put(colors, mask, Theme.key_chats_sentCheck, palette.accent);
             put(colors, mask, Theme.key_chats_sentReadCheck, palette.accent);
             put(colors, mask, Theme.key_switchTrackChecked, palette.accent);
@@ -187,14 +195,19 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_switchTrackBlueSelector, palette.accentSoft);
             put(colors, mask, Theme.key_switchTrackBlueSelectorChecked, palette.accentSoft);
             put(colors, mask, Theme.key_checkboxSquareBackground, palette.accent);
+            put(colors, mask, Theme.key_checkboxSquareCheck, palette.textOnAccent);
             put(colors, mask, Theme.key_checkbox, palette.accent);
+            put(colors, mask, Theme.key_checkboxCheck, palette.textOnAccent);
             put(colors, mask, Theme.key_radioBackgroundChecked, palette.accent);
             put(colors, mask, Theme.key_featuredStickers_addButton, palette.accent);
+            put(colors, mask, Theme.key_featuredStickers_addButton2, palette.accent);
             put(colors, mask, Theme.key_featuredStickers_addButtonPressed, palette.accentPressed);
             put(colors, mask, Theme.key_featuredStickers_buttonText, palette.textOnAccent);
             put(colors, mask, Theme.key_profile_actionBackground, palette.accent);
+            put(colors, mask, Theme.key_profile_actionPressedBackground, palette.accentPressed);
             put(colors, mask, Theme.key_profile_actionIcon, palette.textOnAccent);
             put(colors, mask, Theme.key_avatar_backgroundActionBarBlue, palette.accent);
+            put(colors, mask, Theme.key_avatar_actionBarIconBlue, palette.textOnAccent);
             put(colors, mask, Theme.key_player_progress, palette.accent);
             put(colors, mask, Theme.key_player_buttonActive, palette.accent);
             put(colors, mask, Theme.key_progressCircle, palette.accent);
@@ -212,11 +225,16 @@ public final class VelvetThemeEngine {
             // Chat accents & outgoing gradient bubbles (including Classic-theme green sub-keys)
             put(colors, mask, Theme.key_chat_messagePanelSend, palette.accent);
             put(colors, mask, Theme.key_chat_messagePanelVoiceBackground, palette.accent);
+            put(colors, mask, Theme.key_chat_messagePanelVoicePressed, palette.textOnAccent);
             put(colors, mask, Theme.key_chat_messagePanelCursor, palette.accent);
             put(colors, mask, Theme.key_chat_replyPanelLine, palette.accent);
             put(colors, mask, Theme.key_chat_replyPanelName, palette.accent);
             put(colors, mask, Theme.key_chat_messageLinkIn, palette.accent);
             put(colors, mask, Theme.key_chat_messageLinkOut, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_inLoader, palette.accent);
+            put(colors, mask, Theme.key_chat_inLoaderSelected, palette.accentPressed);
+            put(colors, mask, Theme.key_chat_inMediaIcon, palette.textOnAccent);
+            put(colors, mask, Theme.key_chat_inMediaIconSelected, palette.textOnAccent);
             put(colors, mask, Theme.key_chat_outBubble, palette.outBubble1);
             put(colors, mask, Theme.key_chat_outBubbleSelected, palette.outBubbleSelected);
             put(colors, mask, Theme.key_chat_outBubbleGradient1, palette.outBubble1);
@@ -231,6 +249,10 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_chat_outReplyNameText, palette.outLinkColor);
             put(colors, mask, Theme.key_chat_outFileNameText, palette.outLinkColor);
             put(colors, mask, Theme.key_chat_outLoader, palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outLoaderSelected, palette.outLinkColor);
+            int outMediaIcon = VelvetColorMath.deriveTextOnAccent(palette.outLinkColor);
+            put(colors, mask, Theme.key_chat_outMediaIcon, outMediaIcon);
+            put(colors, mask, Theme.key_chat_outMediaIconSelected, outMediaIcon);
             put(colors, mask, Theme.key_chat_outVoiceSeekbarFill, palette.outLinkColor);
             put(colors, mask, Theme.key_chat_outAudioSeekbarFill, palette.outLinkColor);
             put(colors, mask, Theme.key_chat_compact_outAccent, palette.outLinkColor);
@@ -251,12 +273,21 @@ public final class VelvetThemeEngine {
             put(colors, mask, Theme.key_windowBackgroundGray, VelvetColorMath.COLOR_AMOLED_BG);
             put(colors, mask, Theme.key_actionBarDefault, VelvetColorMath.COLOR_AMOLED_BG);
             put(colors, mask, Theme.key_actionBarDefaultArchived, VelvetColorMath.COLOR_AMOLED_BG);
-            put(colors, mask, Theme.key_dialogBackground, VelvetColorMath.COLOR_AMOLED_SURFACE);
+            put(colors, mask, Theme.key_actionBarDefaultSubmenuBackground, 0xFF0C0D14);
+            put(colors, mask, Theme.key_dialogBackground, 0xFF090A10);
             put(colors, mask, Theme.key_dialogBackgroundGray, VelvetColorMath.COLOR_AMOLED_BG);
+            put(colors, mask, Theme.key_chats_menuBackground, 0xFF08090E);
+            put(colors, mask, Theme.key_chats_menuTopBackground, VelvetColorMath.COLOR_AMOLED_BG);
             put(colors, mask, Theme.key_chat_messagePanelBackground, VelvetColorMath.COLOR_AMOLED_PANEL);
-            put(colors, mask, Theme.key_chat_inBubble, VelvetColorMath.COLOR_AMOLED_IN_BUBBLE);
-            put(colors, mask, Theme.key_chat_inBubbleSelected, VelvetColorMath.COLOR_AMOLED_IN_BUBBLE_SELECTED);
+            put(colors, mask, Theme.key_chat_messagePanelShadow, 0xFF14151E);
+            put(colors, mask, Theme.key_chat_inBubble, 0xFF0E0F15);
+            put(colors, mask, Theme.key_chat_inBubbleSelected, 0xFF191B24);
             put(colors, mask, Theme.key_chat_wallpaper, VelvetColorMath.COLOR_AMOLED_BG);
+            put(colors, mask, Theme.key_chat_wallpaper_gradient_to1, VelvetColorMath.COLOR_AMOLED_BG);
+            put(colors, mask, Theme.key_chat_wallpaper_gradient_to2, VelvetColorMath.COLOR_AMOLED_BG);
+            put(colors, mask, Theme.key_chat_wallpaper_gradient_to3, VelvetColorMath.COLOR_AMOLED_BG);
+            put(colors, mask, Theme.key_chat_serviceBackground, 0x9911121A);
+            put(colors, mask, Theme.key_chat_serviceBackgroundSelected, 0xBB1C1E2A);
             put(colors, mask, Theme.key_graySection, VelvetColorMath.COLOR_AMOLED_SECTION);
             put(colors, mask, Theme.key_divider, VelvetColorMath.COLOR_AMOLED_DIVIDER);
             put(colors, mask, Theme.key_chat_goDownButton, VelvetColorMath.COLOR_AMOLED_SURFACE);
@@ -311,7 +342,9 @@ public final class VelvetThemeEngine {
         }
         try {
             Theme.refreshThemeColors(true, true);
+            Theme.applyChatServiceMessageColor();
             ThemeBind.updateAll();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewWallpapper);
         } catch (Throwable ignored) {
             rebuildColorTable(context);
         }

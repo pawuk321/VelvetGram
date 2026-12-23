@@ -1,6 +1,10 @@
 package org.telegram.messenger.velvet;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
@@ -13,6 +17,8 @@ import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stories;
 
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * AyuGram-grade Ghost Mode engine for VelvetGram.
@@ -34,11 +40,15 @@ public final class VelvetGhostEngine {
         ALLOW_AND_SEND_OFFLINE
     }
 
+    private static final String GHOST_READS_PREFS = "velvet_ghost_reads";
     private static final long SELF_STATUS_REFRESH_THROTTLE_MS = 15_000L;
     private static volatile long readOnSendBypassDialogId = 0L;
     private static volatile long readOnSendBypassUntilMs = 0L;
     private static final long[] lastSelfStatusRefreshMs = new long[UserConfig.MAX_ACCOUNT_COUNT];
     private static final int[] lastKnownSelfOfflineSec = new int[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final ConcurrentHashMap<Long, Integer> ghostLocallyReadMaxIds = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Integer> ghostLocallyReadSecretDates = new ConcurrentHashMap<>();
+    private static volatile boolean ghostReadsLoadedFromDisk = false;
 
     private VelvetGhostEngine() {
     }
@@ -167,6 +177,184 @@ public final class VelvetGhostEngine {
         readOnSendBypassUntilMs = 0L;
     }
 
+    private static void ensureGhostReadsLoaded() {
+        if (ghostReadsLoadedFromDisk) {
+            return;
+        }
+        ghostReadsLoadedFromDisk = true;
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return;
+            }
+            SharedPreferences prefs = ctx.getSharedPreferences(GHOST_READS_PREFS, Context.MODE_PRIVATE);
+            Map<String, ?> all = prefs.getAll();
+            if (all != null) {
+                for (Map.Entry<String, ?> entry : all.entrySet()) {
+                    String key = entry.getKey();
+                    Object val = entry.getValue();
+                    if (key == null || !(val instanceof Integer)) {
+                        continue;
+                    }
+                    int v = (Integer) val;
+                    if (v <= 0) {
+                        continue;
+                    }
+                    if (key.startsWith("d_")) {
+                        long did = Long.parseLong(key.substring(2));
+                        ghostLocallyReadMaxIds.putIfAbsent(did, v);
+                    } else if (key.startsWith("s_")) {
+                        long did = Long.parseLong(key.substring(2));
+                        ghostLocallyReadSecretDates.putIfAbsent(did, v);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void persistGhostReadPref(String key, int value) {
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return;
+            }
+            SharedPreferences prefs = ctx.getSharedPreferences(GHOST_READS_PREFS, Context.MODE_PRIVATE);
+            if (value > 0) {
+                prefs.edit().putInt(key, value).apply();
+            } else {
+                prefs.edit().remove(key).apply();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Records that messages up to {@code maxId} in {@code dialogId} were cleared locally while
+     * Ghost Mode blocked the server read receipt, so explicit "Mark as Read", "Read on Reply",
+     * and post-restart dialog syncs keep unread markers cleanly hidden until newer messages arrive.
+     */
+    public static void recordGhostLocalRead(long dialogId, int maxId) {
+        if (dialogId == 0L || maxId <= 0) {
+            return;
+        }
+        ensureGhostReadsLoaded();
+        Integer prev = ghostLocallyReadMaxIds.get(dialogId);
+        if (prev == null || maxId > prev) {
+            ghostLocallyReadMaxIds.put(dialogId, maxId);
+            persistGhostReadPref("d_" + dialogId, maxId);
+        }
+    }
+
+    public static void recordGhostLocalReadSecret(long dialogId, int maxDate) {
+        if (dialogId == 0L || maxDate <= 0) {
+            return;
+        }
+        ensureGhostReadsLoaded();
+        Integer prev = ghostLocallyReadSecretDates.get(dialogId);
+        if (prev == null || maxDate > prev) {
+            ghostLocallyReadSecretDates.put(dialogId, maxDate);
+            persistGhostReadPref("s_" + dialogId, maxDate);
+        }
+    }
+
+    public static boolean hasGhostLocalRead(long dialogId) {
+        if (dialogId == 0L) {
+            return false;
+        }
+        ensureGhostReadsLoaded();
+        return ghostLocallyReadMaxIds.containsKey(dialogId) || ghostLocallyReadSecretDates.containsKey(dialogId);
+    }
+
+    public static int getGhostLocalReadMaxId(long dialogId) {
+        if (dialogId == 0L) {
+            return 0;
+        }
+        ensureGhostReadsLoaded();
+        Integer v = ghostLocallyReadMaxIds.get(dialogId);
+        return v != null ? v : 0;
+    }
+
+    public static int getGhostLocalReadSecretDate(long dialogId) {
+        if (dialogId == 0L) {
+            return 0;
+        }
+        ensureGhostReadsLoaded();
+        Integer v = ghostLocallyReadSecretDates.get(dialogId);
+        return v != null ? v : 0;
+    }
+
+    public static void clearGhostLocalRead(long dialogId) {
+        if (dialogId != 0L) {
+            ghostLocallyReadMaxIds.remove(dialogId);
+            ghostLocallyReadSecretDates.remove(dialogId);
+            persistGhostReadPref("d_" + dialogId, 0);
+            persistGhostReadPref("s_" + dialogId, 0);
+        }
+    }
+
+    public static void clearAllGhostLocalReads() {
+        ghostLocallyReadMaxIds.clear();
+        ghostLocallyReadSecretDates.clear();
+        ghostReadsLoadedFromDisk = false;
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx != null) {
+                ctx.getSharedPreferences(GHOST_READS_PREFS, Context.MODE_PRIVATE).edit().clear().apply();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Reconciles a server-synced {@link TLRPC.Dialog}'s unread counters against locally ghost-viewed
+     * messages so restarting the app or refreshing dialogs never brings back unread badges for
+     * messages already viewed in Ghost Mode, while allowing newer incoming messages to appear unread.
+     */
+    public static boolean reconcileDialogUnreadWithGhostLocalRead(TLRPC.Dialog dialog) {
+        if (!shouldBlockMessageReadLocally() || dialog == null || dialog.id == 0L) {
+            return false;
+        }
+        if (DialogObject.isEncryptedDialog(dialog.id)) {
+            int ghostDate = getGhostLocalReadSecretDate(dialog.id);
+            if (ghostDate <= 0) {
+                return false;
+            }
+            if (dialog.last_message_date > 0 && ghostDate >= dialog.last_message_date) {
+                dialog.unread_count = 0;
+                dialog.unread_mark = false;
+                return true;
+            }
+            return false;
+        }
+        int ghostMax = getGhostLocalReadMaxId(dialog.id);
+        if (ghostMax <= 0) {
+            return false;
+        }
+        if (dialog.read_inbox_max_id >= ghostMax) {
+            // Server has already marked up to ghostMax as read (e.g., from another device or explicit read)
+            clearGhostLocalRead(dialog.id);
+            return false;
+        }
+        if (dialog.top_message > 0 && ghostMax >= dialog.top_message) {
+            dialog.unread_count = 0;
+            dialog.unread_mark = false;
+            dialog.read_inbox_max_id = Math.max(dialog.read_inbox_max_id, ghostMax);
+            return true;
+        }
+        if (dialog.top_message > ghostMax) {
+            dialog.read_inbox_max_id = Math.max(dialog.read_inbox_max_id, ghostMax);
+            if (dialog.unread_count > 0) {
+                int maxPossibleUnread = Math.max(1, dialog.top_message - ghostMax);
+                if (dialog.unread_count > maxPossibleUnread) {
+                    dialog.unread_count = maxPossibleUnread;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     /**
      * Extracts the target dialogId from an outgoing {@link TLRPC.InputPeer}.
      * Pure Java — safe to call in unit tests.
@@ -244,7 +432,9 @@ public final class VelvetGhostEngine {
             return dialogIdFromInputPeer(((TLRPC.TL_messages_readDiscussion) request).peer);
         }
         if (request instanceof TLRPC.TL_messages_readSavedHistory) {
-            return dialogIdFromInputPeer(((TLRPC.TL_messages_readSavedHistory) request).peer);
+            TLRPC.TL_messages_readSavedHistory saved = (TLRPC.TL_messages_readSavedHistory) request;
+            long parentId = dialogIdFromInputPeer(saved.parent_peer);
+            return parentId != 0L ? parentId : dialogIdFromInputPeer(saved.peer);
         }
         if (request instanceof TLRPC.TL_messages_readMentions) {
             return dialogIdFromInputPeer(((TLRPC.TL_messages_readMentions) request).peer);
@@ -296,9 +486,9 @@ public final class VelvetGhostEngine {
             if (!VelvetConfig.ghostDontReadMessages) {
                 return RequestDecision.ALLOW;
             }
-            if (VelvetConfig.ghostReadOnSend && nowMs <= readOnSendBypassUntilMs && readOnSendBypassDialogId != 0L) {
+            if (nowMs <= readOnSendBypassUntilMs && readOnSendBypassDialogId != 0L) {
                 long reqDialogId = extractDialogIdFromReadRequest(request);
-                // If peer is known, only allow reading the exact dialog we just replied to
+                // If peer is known, only allow reading the exact dialog explicitly approved
                 if (reqDialogId == 0L || reqDialogId == readOnSendBypassDialogId) {
                     return RequestDecision.ALLOW;
                 }
@@ -355,20 +545,81 @@ public final class VelvetGhostEngine {
                 return;
             }
             TLRPC.Dialog dialog = mc.dialogs_dict.get(dialogId);
-            if (dialog != null && (dialog.unread_count > 0 || dialog.unread_mark)) {
-                allowReadForDialogTemporarily(dialogId, System.currentTimeMillis());
-                mc.markDialogAsRead(
-                        dialogId,
-                        dialog.top_message,
-                        dialog.top_message,
-                        dialog.last_message_date,
-                        false,
-                        0,
-                        dialog.unread_count,
-                        true,
-                        0
-                );
+            boolean hadLocalGhostRead = hasGhostLocalRead(dialogId);
+            if (dialog != null && (dialog.unread_count > 0 || dialog.unread_mark || hadLocalGhostRead)) {
+                boolean encrypted = DialogObject.isEncryptedDialog(dialogId);
+                int targetMaxId = encrypted ? dialog.top_message : Math.max(dialog.top_message, getGhostLocalReadMaxId(dialogId));
+                int targetDate = encrypted ? Math.max(dialog.last_message_date, getGhostLocalReadSecretDate(dialogId)) : dialog.last_message_date;
+                if ((encrypted && targetDate > 0) || (!encrypted && targetMaxId > 0)) {
+                    allowReadForDialogTemporarily(dialogId, System.currentTimeMillis());
+                    clearGhostLocalRead(dialogId);
+                    mc.markDialogAsRead(
+                            dialogId,
+                            encrypted ? 0 : targetMaxId,
+                            targetMaxId,
+                            targetDate,
+                            false,
+                            0,
+                            dialog.unread_count,
+                            true,
+                            0
+                    );
+                }
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Explicitly sends a real read receipt to Telegram servers up to {@code messageId} in
+     * {@code dialogId} while Ghost Mode is active, so the recipient sees the messages as read.
+     */
+    public static void sendExplicitReadReceipt(
+            int currentAccount,
+            long dialogId,
+            long threadId,
+            int messageId,
+            int messageDate) {
+        if (dialogId == 0L || messageId == 0) {
+            return;
+        }
+        try {
+            MessagesController mc = MessagesController.getInstance(currentAccount);
+            if (mc == null) {
+                return;
+            }
+            boolean encrypted = DialogObject.isEncryptedDialog(dialogId);
+            int maxPos = encrypted ? 0 : Math.max(1, messageId);
+            int maxNeg = encrypted ? messageId : Math.max(1, messageId);
+            int date = messageDate;
+            if (date <= 0) {
+                TLRPC.Dialog dialog = mc.dialogs_dict.get(dialogId);
+                if (dialog != null) {
+                    date = dialog.last_message_date;
+                }
+            }
+            if (date <= 0) {
+                date = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+            }
+            allowReadForDialogTemporarily(dialogId, System.currentTimeMillis());
+            if (encrypted) {
+                if (date >= getGhostLocalReadSecretDate(dialogId)) {
+                    clearGhostLocalRead(dialogId);
+                }
+            } else if (maxPos >= getGhostLocalReadMaxId(dialogId)) {
+                clearGhostLocalRead(dialogId);
+            }
+            mc.markDialogAsRead(
+                    dialogId,
+                    maxPos,
+                    maxNeg,
+                    date,
+                    false,
+                    threadId,
+                    0,
+                    true,
+                    0
+            );
         } catch (Throwable ignored) {
         }
     }

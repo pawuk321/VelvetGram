@@ -12523,12 +12523,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (rightIconIsStatus || rightIconIsPremium) {
                     nameTextView.setRightDrawableOutside(true);
                 }
-                if (user.self && getMessagesController().isPremiumUser(user)) {
+                if ((user.self || user.id == getUserConfig().getClientUserId()) && getMessagesController().isPremiumUser(user)) {
                     nameTextView.setRightDrawableOnClick(v -> {
                         showStatusSelect();
                     });
                 }
-                if (!user.self && getMessagesController().isPremiumUser(user)) {
+                if (!user.self && user.id != getUserConfig().getClientUserId() && getMessagesController().isPremiumUser(user)) {
                     final SimpleTextView textView = nameTextView;
                     nameTextView.setRightDrawableOnClick(v -> {
                         if (emojiStatus instanceof TLRPC.TL_emojiStatusCollectible) {

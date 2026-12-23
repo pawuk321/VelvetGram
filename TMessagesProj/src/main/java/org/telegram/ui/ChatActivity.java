@@ -1302,6 +1302,9 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
+    // VelvetGram start
+    public final static int OPTION_VELVET_MARK_READ = 199;
+    // VelvetGram end
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -36003,6 +36006,36 @@ public class ChatActivity extends BaseFragment implements
             case OPTION_WELCOME_REVERT:
                 getMessagesController().revertWelcomeEphemeralMessage(selectedObject);
                 break;
+            // VelvetGram start
+            case OPTION_VELVET_MARK_READ: {
+                if (selectedObject != null) {
+                    long targetDialogId = dialog_id != 0 ? dialog_id : selectedObject.getDialogId();
+                    long targetThreadId = getThreadId();
+                    int msgId = selectedObject.getId();
+                    int msgDate = selectedObject.messageOwner != null ? selectedObject.messageOwner.date : 0;
+                    org.telegram.messenger.velvet.VelvetGhostEngine.sendExplicitReadReceipt(
+                            currentAccount,
+                            targetDialogId,
+                            targetThreadId,
+                            msgId,
+                            msgDate
+                    );
+                    if (selectedObject.isContentUnread()) {
+                        org.telegram.messenger.velvet.VelvetGhostEngine.allowReadForDialogTemporarily(
+                                targetDialogId, System.currentTimeMillis()
+                        );
+                        getMessagesController().markMessageContentAsRead(selectedObject);
+                    }
+                    if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
+                        BulletinFactory.of(ChatActivity.this).createSimpleBulletin(
+                                R.raw.done,
+                                LocaleController.getString(R.string.VelvetGhostMarkedRead)
+                        ).show();
+                    }
+                }
+                break;
+            }
+            // VelvetGram end
             case OPTION_SUGGESTION_ADD_OFFER:
             case OPTION_SUGGESTION_EDIT_PRICE: {
                 final MessageObject msg = selectedObjectGroup != null ? selectedObjectGroup.findPrimaryMessageObject() : selectedObject;
@@ -45642,7 +45675,8 @@ public class ChatActivity extends BaseFragment implements
         if (themeDelegate.backgroundDrawable != null && contentView.getBackgroundImage() != null) {
             return;
         }
-        if (contentView.getBackgroundImage() == null || AndroidUtilities.isTablet()) {
+        if (contentView.getBackgroundImage() == null || AndroidUtilities.isTablet()
+                || (!isCompactMode() && contentView.getBackgroundImage() != Theme.getCachedWallpaper())) {
             // compact mode starts with its plain background, a chat drawn by the pull-down transition never swaps it in
             final Drawable drawable = isCompactMode() ? contentView.getCompactBackground() : Theme.getCachedWallpaper();
             contentView.setBackgroundImage(drawable, !isCompactMode() && Theme.isWallpaperMotion());
@@ -47887,6 +47921,27 @@ public class ChatActivity extends BaseFragment implements
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
         }
+
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockMessageReadLocally()
+                && selectedObject != null
+                && selectedObject.getId() != 0
+                && !selectedObject.isSending()
+                && !selectedObject.isSponsored()
+                && chatMode != MODE_SCHEDULED
+                && dialog_id != 0
+                && dialog_id != getUserConfig().getClientUserId()) {
+            int markReadIdx = options.indexOf(OPTION_REPLY);
+            if (markReadIdx >= 0) {
+                markReadIdx++;
+            } else {
+                markReadIdx = 0;
+            }
+            items.add(markReadIdx, LocaleController.getString(R.string.VelvetGhostMarkReadAction));
+            options.add(markReadIdx, OPTION_VELVET_MARK_READ);
+            icons.add(markReadIdx, R.drawable.msg_markread);
+        }
+        // VelvetGram end
     }
 
     private boolean showWelcomeMessageRevertOption(MessageObject messageObject) {

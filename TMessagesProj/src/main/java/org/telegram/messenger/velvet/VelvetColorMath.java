@@ -124,11 +124,27 @@ public final class VelvetColorMath {
     }
 
     /**
+     * Returns {@code true} when {@code color} has very low saturation (white, pearl, silver, gray, black)
+     * so gradient and glass derivations stay strictly monochrome without injecting cyan or pink tints.
+     */
+    public static boolean isMonochrome(int color) {
+        float[] hsv = new float[3];
+        rgbToHsv(opaque(color), hsv);
+        return hsv[1] < 0.14f;
+    }
+
+    /**
      * Shifts hue/vibrancy slightly by mixing a subtle cool/warm tint to create smooth multi-stop gradients.
+     * Preserves pure silver/graphite neutrality for monochrome/white accents.
      */
     public static int shiftGradientTone(int color, boolean warmer) {
+        int base = opaque(color);
+        if (isMonochrome(base)) {
+            int target = warmer ? 0xFFF8FAFC : 0xFF64748B;
+            return blend(base, target, 0.22f);
+        }
         int target = warmer ? 0xFFF472B6 : 0xFF38BDF8;
-        return blend(opaque(color), target, 0.24f);
+        return blend(base, target, 0.24f);
     }
 
     /**
@@ -154,6 +170,19 @@ public final class VelvetColorMath {
         double lighter = Math.max(l1, l2);
         double darker = Math.min(l1, l2);
         return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    /**
+     * Composites a semi-transparent ARGB {@code foreground} over an opaque {@code background}
+     * using standard Porter-Duff SRC_OVER alpha blending.
+     */
+    public static int compositeOver(int foreground, int background) {
+        float fa = alpha(foreground) / 255f;
+        float inv = 1f - fa;
+        int r = Math.round(red(foreground) * fa + red(background) * inv);
+        int g = Math.round(green(foreground) * fa + green(background) * inv);
+        int b = Math.round(blue(foreground) * fa + blue(background) * inv);
+        return argb(255, r, g, b);
     }
 
     /**
@@ -194,13 +223,13 @@ public final class VelvetColorMath {
         int bg = opaque(surface);
         int target = deriveTextOnAccent(bg);
         int start = blend(base, target, 0.35f);
-        if (contrastRatio(start, bg) >= 4.5) {
+        if (contrastRatio(start, bg) >= 5.2) {
             return start;
         }
-        for (int step = 1; step <= 6; step++) {
-            float ratio = Math.min(1.0f, 0.35f + step * 0.11f);
+        for (int step = 1; step <= 7; step++) {
+            float ratio = Math.min(1.0f, 0.35f + step * 0.10f);
             int candidate = blend(base, target, ratio);
-            if (contrastRatio(candidate, bg) >= 4.5) {
+            if (contrastRatio(candidate, bg) >= 5.2) {
                 return candidate;
             }
         }
@@ -216,19 +245,39 @@ public final class VelvetColorMath {
         int accent = ensureReadableAccent(rawAccent, isDark);
         int pressed = derivePressedColor(accent, isDark);
         int soft = withAlpha(accent, isDark ? 0x30 : 0x22);
+        boolean mono = isMonochrome(accent);
 
         int out1;
         int out2;
         int out3;
         if (isDark) {
-            int darkAnchor = amoled ? 0xFF120F1F : 0xFF18132B;
-            out1 = blend(accent, darkAnchor, amoled ? 0.14f : 0.08f);
-            out2 = blend(shiftGradientTone(accent, false), darkAnchor, amoled ? 0.28f : 0.22f);
-            out3 = blend(shiftGradientTone(accent, true), darkAnchor, amoled ? 0.22f : 0.16f);
+            if (mono) {
+                // Monochrome / white accent on Dark or AMOLED: keep accent luminous white/pearl,
+                // while outgoing bubbles use deep smoked-silver glass instead of blindingly bright slabs.
+                out1 = amoled ? 0xFF222530 : 0xFF2B2F3D;
+                out2 = amoled ? 0xFF171A23 : 0xFF1F232F;
+                out3 = amoled ? 0xFF1D202B : 0xFF262A37;
+            } else {
+                int darkAnchor = amoled ? 0xFF0A0A12 : 0xFF151324;
+                out1 = blend(accent, darkAnchor, amoled ? 0.42f : 0.30f);
+                // Ensure dark-mode outgoing jewel glass always has >= 4.5:1 contrast with pure white text
+                // (prevents bright accents like cyan/amber from flipping to unreadable dark text on dark glass).
+                for (int step = 1; step <= 6 && contrastRatio(0xFFFFFFFF, out1) < 4.8; step++) {
+                    out1 = blend(out1, darkAnchor, 0.16f);
+                }
+                out2 = blend(shiftGradientTone(accent, false), darkAnchor, amoled ? 0.52f : 0.42f);
+                out3 = blend(shiftGradientTone(accent, true), darkAnchor, amoled ? 0.46f : 0.36f);
+            }
         } else {
-            out1 = blend(accent, 0xFFFFFFFF, 0.78f);
-            out2 = blend(shiftGradientTone(accent, true), 0xFFFFFFFF, 0.76f);
-            out3 = blend(shiftGradientTone(accent, false), 0xFFFFFFFF, 0.80f);
+            if (mono) {
+                out1 = 0xFFE8ECF4;
+                out2 = 0xFFDCE2EE;
+                out3 = 0xFFE2E8F2;
+            } else {
+                out1 = blend(accent, 0xFFFFFFFF, 0.78f);
+                out2 = blend(shiftGradientTone(accent, true), 0xFFFFFFFF, 0.76f);
+                out3 = blend(shiftGradientTone(accent, false), 0xFFFFFFFF, 0.80f);
+            }
         }
         int outSelected = isDark ? blend(out1, 0xFFFFFFFF, 0.14f) : blend(out1, 0xFF000000, 0.08f);
         int textOnAccent = deriveTextOnAccent(accent);
@@ -430,19 +479,20 @@ public final class VelvetColorMath {
     public static int computeGlassCardFill(int baseSurface, int accent, boolean isDark, boolean amoled, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
         int base = opaque(baseSurface);
+        boolean mono = isMonochrome(accent);
         int tinted;
         if (amoled) {
-            tinted = blend(0xFF10101A, opaque(accent), 0.06f * t);
+            tinted = blend(0xFF0A0B10, opaque(accent), (mono ? 0.045f : 0.05f) * t);
         } else if (isDark) {
-            int glassDark = blend(base, 0xFF181824, 0.65f);
-            tinted = blend(glassDark, opaque(accent), 0.06f * t);
+            int glassDark = blend(base, 0xFF161722, 0.65f);
+            tinted = blend(glassDark, opaque(accent), 0.055f * t);
         } else {
             tinted = blend(base, 0xFFFFFFFF, 0.32f * t);
-            tinted = blend(tinted, opaque(accent), 0.04f * t);
+            tinted = blend(tinted, opaque(accent), (mono ? 0.02f : 0.04f) * t);
         }
         int alpha = amoled
-                ? Math.round(224 - 36 * t)
-                : (isDark ? Math.round(218 - 42 * t) : Math.round(238 - 36 * t));
+                ? Math.round(218 - 34 * t)
+                : (isDark ? Math.round(214 - 40 * t) : Math.round(236 - 34 * t));
         return withAlpha(tinted, alpha);
     }
 
@@ -451,7 +501,7 @@ public final class VelvetColorMath {
      */
     public static int computeGlassSpecularTop(boolean isDark, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
-        int alpha = isDark ? Math.round(12 + 16 * t) : Math.round(52 + 48 * t);
+        int alpha = isDark ? Math.round(14 + 18 * t) : Math.round(54 + 48 * t);
         return withAlpha(0xFFFFFFFF, alpha);
     }
 
@@ -461,11 +511,11 @@ public final class VelvetColorMath {
     public static int computeGlassRimColor(int accent, boolean isDark, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
         if (isDark) {
-            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.14f);
-            return withAlpha(mixed, Math.round(42 + 40 * t));
+            int mixed = isMonochrome(accent) ? 0xFFFFFFFF : blend(0xFFFFFFFF, opaque(accent), 0.14f);
+            return withAlpha(mixed, Math.round(44 + 42 * t));
         } else {
-            int mixed = blend(0xFFFFFFFF, opaque(accent), 0.22f);
-            return withAlpha(mixed, Math.round(80 + 70 * t));
+            int mixed = isMonochrome(accent) ? 0xFFFFFFFF : blend(0xFFFFFFFF, opaque(accent), 0.22f);
+            return withAlpha(mixed, Math.round(82 + 70 * t));
         }
     }
 
@@ -475,16 +525,96 @@ public final class VelvetColorMath {
     public static int computeGlassBubbleInFill(int baseBubble, int accent, boolean isDark, boolean amoled, float intensityFraction) {
         float t = Math.max(0f, Math.min(1f, intensityFraction));
         if (isDark) {
-            int glassBase = amoled ? 0xFF12131E : 0xFF1A1B28;
-            int blended = blend(opaque(baseBubble), glassBase, 0.60f);
-            int tinted = blend(blended, opaque(accent), 0.055f * t);
-            int alpha = Math.round(226 - 38 * t);
+            int glassBase = amoled ? 0xFF0D0E15 : 0xFF171925;
+            int blended = amoled
+                    ? blend(opaque(baseBubble), glassBase, 0.78f)
+                    : blend(opaque(baseBubble), glassBase, 0.62f);
+            int tinted = blend(blended, opaque(accent), (amoled ? 0.035f : 0.05f) * t);
+            int alpha = Math.round((amoled ? 216 : 220) - 38 * t);
             return withAlpha(tinted, alpha);
         } else {
-            int tinted = blend(opaque(baseBubble), 0xFFFFFFFF, 0.25f * t);
-            int alpha = Math.round(238 - 28 * t);
+            int tinted = blend(opaque(baseBubble), 0xFFFFFFFF, 0.26f * t);
+            int alpha = Math.round(234 - 30 * t);
             return withAlpha(tinted, alpha);
         }
+    }
+
+    /**
+     * True translucent Liquid Glass gradient stops ({@code [topFill, bottomFill]}) for outgoing
+     * personal chat message bubbles, tinted by {@code accent} with crystal translucency so the
+     * wallpaper softly refracts through instead of looking like an opaque solid gradient block.
+     */
+    public static int[] computeGlassBubbleOutStops(int accent, boolean isDark, boolean amoled, float intensityFraction) {
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        int resolved = ensureReadableAccent(accent, isDark);
+        boolean mono = isMonochrome(resolved);
+
+        int topRgb;
+        int botRgb;
+        int topAlpha;
+        int botAlpha;
+
+        if (isDark) {
+            if (mono) {
+                // Smoked crystal-pearl Liquid Glass on dark / AMOLED (crisp separation from dark incoming glass)
+                topRgb = amoled ? 0xFF2D3140 : 0xFF363B4D;
+                botRgb = amoled ? 0xFF1A1D27 : 0xFF232736;
+                topAlpha = Math.round((amoled ? 202 : 208) - 40 * t);
+                botAlpha = Math.round((amoled ? 214 : 218) - 36 * t);
+            } else {
+                int glassAnchor = amoled ? 0xFF0B0C14 : 0xFF151726;
+                int topBase = blend(resolved, glassAnchor, amoled ? 0.44f : 0.34f);
+                for (int step = 1; step <= 6 && contrastRatio(0xFFFFFFFF, topBase) < 4.8; step++) {
+                    topBase = blend(topBase, glassAnchor, 0.16f);
+                }
+                int shifted = shiftGradientTone(resolved, false);
+                int botBase = blend(shifted, glassAnchor, amoled ? 0.56f : 0.46f);
+                for (int step = 1; step <= 6 && contrastRatio(0xFFFFFFFF, botBase) < 5.2; step++) {
+                    botBase = blend(botBase, glassAnchor, 0.16f);
+                }
+                topRgb = blend(topBase, 0xFFFFFFFF, 0.06f * t);
+                botRgb = botBase;
+                topAlpha = Math.round((amoled ? 194 : 204) - 44 * t);
+                botAlpha = Math.round((amoled ? 208 : 216) - 38 * t);
+            }
+        } else {
+            if (mono) {
+                topRgb = 0xFFEDF1F8;
+                botRgb = 0xFFDCE3F0;
+            } else {
+                topRgb = blend(resolved, 0xFFFFFFFF, 0.72f);
+                botRgb = blend(shiftGradientTone(resolved, false), 0xFFFFFFFF, 0.76f);
+            }
+            topAlpha = Math.round(224 - 38 * t);
+            botAlpha = Math.round(234 - 32 * t);
+        }
+
+        return new int[] {
+                withAlpha(topRgb, clampByte(topAlpha)),
+                withAlpha(botRgb, clampByte(botAlpha))
+        };
+    }
+
+    /**
+     * Computes translucent Liquid Glass fill for floating popup menus, dialogs, and bottom sheets.
+     */
+    public static int computeGlassPopupFill(int baseSurface, int accent, boolean isDark, boolean amoled, float intensityFraction) {
+        float t = Math.max(0f, Math.min(1f, intensityFraction));
+        int base = opaque(baseSurface);
+        boolean mono = isMonochrome(accent);
+        int rgb;
+        int alpha;
+        if (isDark) {
+            int anchor = amoled ? 0xFF0B0C12 : 0xFF161824;
+            rgb = blend(base, anchor, 0.70f);
+            rgb = blend(rgb, opaque(accent), (mono ? 0.04f : 0.055f) * t);
+            alpha = Math.round((amoled ? 228 : 224) - 34 * t);
+        } else {
+            rgb = blend(base, 0xFFFFFFFF, 0.40f * t);
+            rgb = blend(rgb, opaque(accent), (mono ? 0.015f : 0.03f) * t);
+            alpha = Math.round(240 - 28 * t);
+        }
+        return withAlpha(rgb, clampByte(alpha));
     }
 
     /**

@@ -15,6 +15,7 @@
     <string name="VelvetPreviewToday">Today</string>
 
     <string name="VelvetPresetNoir">Velvet Noir</string>
+    <string name="VelvetPresetAmoledPearl">AMOLED Pearl</string>
     <string name="VelvetPresetAmethyst">Amethyst Glass</string>
     <string name="VelvetPresetOled">Pure OLED Neon</string>
     <string name="VelvetPresetMaterialYou">Material You</string>
@@ -58,6 +59,11 @@
     <string name="VelvetLocalPremiumDesc">Unlock client-side Premium perks: faster downloads, no ads, HD stories, all icons &amp; chat translation</string>
     <string name="VelvetLocalPremiumBadge">Local Premium Star Badge</string>
     <string name="VelvetLocalPremiumBadgeDesc">Show the Telegram Premium badge on your own profile locally</string>
+    <string name="VelvetLocalEmojiStatus">Emoji Status</string>
+    <string name="VelvetLocalEmojiStatusSet">Custom emoji</string>
+    <string name="VelvetLocalEmojiStatusDefault">Premium star</string>
+    <string name="VelvetLocalEmojiStatusSaved">Emoji status saved locally</string>
+    <string name="VelvetLocalEmojiStatusCleared">Emoji status reset</string>
     <string name="VelvetHideSponsored">Hide Sponsored Messages</string>
     <string name="VelvetHideSponsoredDesc">Cleanly hide channel and bot ads locally</string>
     <string name="VelvetUnlockAppIcons">Unlock All App Icons</string>
@@ -103,6 +109,8 @@
     <string name="VelvetGhostFooter">Tip: Tap the ghost icon in the top bar of Chats to toggle Ghost Mode in one tap, or long-press it to open this screen.</string>
     <string name="VelvetGhostToastOn">Ghost Mode enabled — you are invisible</string>
     <string name="VelvetGhostToastOff">Ghost Mode disabled</string>
+    <string name="VelvetGhostMarkReadAction">Mark as Read</string>
+    <string name="VelvetGhostMarkedRead">Marked as read for recipient</string>
 
     <string name="VelvetResetDefaults">Reset VelvetGram Design</string>
     <string name="VelvetResetDefaultsConfirm">Restore all colors, Liquid Glass, corner radii, blur, and animation settings to Velvet Noir defaults?</string>

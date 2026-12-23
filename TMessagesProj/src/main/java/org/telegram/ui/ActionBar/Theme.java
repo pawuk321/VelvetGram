@@ -8405,6 +8405,10 @@ public class Theme {
         serviceSelectedMessageColor = serviceSelectedMessageColorBackup;
         // compact mode has a plain background, so service elements get a flat tint instead of a blurred wallpaper
         final boolean compact = SharedConfig.compactMode && custom == null && wallpaperOverride == null;
+        // VelvetGram start
+        final boolean velvetAmoledService = !compact && custom == null && wallpaperOverride == null
+                && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && isCurrentThemeDark();
+        // VelvetGram end
         if (compact) {
             // blended over the background so service elements are opaque
             final int background = getColor(key_chat_compact_background);
@@ -8413,6 +8417,13 @@ public class Theme {
             servicePressedColor = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(actionColor, Math.min(0xFF, Color.alpha(actionColor) * 2)), background);
             serviceMessageColor = serviceColor;
             serviceSelectedMessageColor = servicePressedColor;
+        } else if (velvetAmoledService) {
+            // VelvetGram start
+            serviceColor = getColor(key_chat_serviceBackground);
+            servicePressedColor = getColor(key_chat_serviceBackgroundSelected);
+            serviceMessageColor = serviceColor;
+            serviceSelectedMessageColor = servicePressedColor;
+            // VelvetGram end
         } else if (custom != null && custom.length >= 2) {
             serviceColor = custom[0];
             servicePressedColor = custom[1];
@@ -8433,8 +8444,8 @@ public class Theme {
                 servicePressedColor = serviceSelectedMessageColor;
             }
         }
-        Drawable drawable = wallpaperOverride != null ? wallpaperOverride : currentWallpaper;
-        boolean drawServiceGradient = !compact && (drawable instanceof MotionBackgroundDrawable || drawable instanceof BitmapDrawable) && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND);
+        Drawable drawable = wallpaperOverride != null ? wallpaperOverride : (velvetAmoledService ? getCachedWallpaperNonBlocking() : currentWallpaper);
+        boolean drawServiceGradient = !compact && !velvetAmoledService && (drawable instanceof MotionBackgroundDrawable || drawable instanceof BitmapDrawable) && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND);
         if (drawServiceGradient) {
             Bitmap newBitmap = null;
             if (drawable instanceof MotionBackgroundDrawable) {
@@ -9137,7 +9148,16 @@ public class Theme {
         }
     }
 
+    // VelvetGram start
+    private static ColorDrawable velvetAmoledWallpaper;
+    // VelvetGram end
+
     public static int getServiceMessageColor() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && isCurrentThemeDark()) {
+            return getColor(key_chat_serviceBackground);
+        }
+        // VelvetGram end
         int index = currentColors.indexOfKey(key_chat_serviceBackground);
         if (index >= 0) {
             return currentColors.valueAt(index);
@@ -9648,6 +9668,14 @@ public class Theme {
     }
 
     public static Drawable getCachedWallpaperNonBlocking() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && isCurrentThemeDark()) {
+            if (velvetAmoledWallpaper == null) {
+                velvetAmoledWallpaper = new ColorDrawable(org.telegram.messenger.velvet.VelvetColorMath.COLOR_AMOLED_BG);
+            }
+            return velvetAmoledWallpaper;
+        }
+        // VelvetGram end
         if (themedWallpaper != null) {
             return themedWallpaper;
         } else {
@@ -9656,6 +9684,11 @@ public class Theme {
     }
 
     public static boolean isWallpaperMotion() {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled && isCurrentThemeDark()) {
+            return false;
+        }
+        // VelvetGram end
         return isWallpaperMotion;
     }
 

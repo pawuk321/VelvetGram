@@ -301,6 +301,13 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         if (aiGlowDrawer != null && drawInputBackground) { // [AI-ALWAYS]
             aiGlowDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
         }
+        // VelvetGram start
+        if (drawInputBackground && blurredBackgroundDrawable != null
+                && org.telegram.messenger.velvet.VelvetGlassHelper.drawComposerTypingGlow(
+                        canvas, blurredBackgroundDrawable.getPaddedBounds(), null)) {
+            postInvalidateOnAnimation();
+        }
+        // VelvetGram end
 
         if (needDrawInAppKeyboard) {
             underKeyboardBackgroundDrawable.draw(canvas);

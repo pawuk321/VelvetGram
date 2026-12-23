@@ -317,10 +317,23 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             } else if (position == localPremiumRow) {
                 VelvetConfig.localPremiumEnabled = !VelvetConfig.localPremiumEnabled;
                 persistAndApply(context, false);
+                UserConfig uc = UserConfig.getInstance(currentAccount);
+                org.telegram.tgnet.TLRPC.User self = uc.getCurrentUser();
+                if (self != null && !uc.isRealPremium()) {
+                    int nowSec = getConnectionsManager().getCurrentTime();
+                    VelvetConfig.syncLocalEmojiStatusOnToggle(self, false, nowSec);
+                    org.telegram.tgnet.TLRPC.User cached = getMessagesController().getUser(self.id);
+                    if (cached != null && cached != self) {
+                        VelvetConfig.syncLocalEmojiStatusOnToggle(cached, false, nowSec);
+                    }
+                    uc.saveConfig(true);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.userEmojiStatusUpdated, self);
+                }
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(VelvetConfig.localPremiumEnabled);
                 }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.currentUserPremiumStatusChanged);
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, org.telegram.messenger.MessagesController.UPDATE_MASK_EMOJI_STATUS);
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
                 listAdapter.notifyItemChanged(appIconsStripRow);
             } else if (position == hideSponsoredRow) {
@@ -799,6 +812,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             row.removeAllViews();
             int[] presets = new int[] {
                     VelvetConfig.PRESET_VELVET_NOIR,
+                    VelvetConfig.PRESET_AMOLED_PEARL,
                     VelvetConfig.PRESET_AMETHYST_GLASS,
                     VelvetConfig.PRESET_PURE_OLED_NEON,
                     VelvetConfig.PRESET_MATERIAL_YOU,
@@ -807,6 +821,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             };
             int[] names = new int[] {
                     R.string.VelvetPresetNoir,
+                    R.string.VelvetPresetAmoledPearl,
                     R.string.VelvetPresetAmethyst,
                     R.string.VelvetPresetOled,
                     R.string.VelvetPresetMaterialYou,
@@ -815,6 +830,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
             };
             int[][] dotColors = new int[][] {
                     { 0xFF8B5CF6, 0xFF181824 },
+                    { 0xFFE2E8F0, 0xFF000000 },
                     { 0xFFA855F7, 0xFF231938 },
                     { 0xFF6366F1, 0xFF000000 },
                     { 0xFF38BDF8, 0xFF1E293B },

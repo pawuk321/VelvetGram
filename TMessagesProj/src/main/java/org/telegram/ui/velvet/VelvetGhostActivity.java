@@ -435,16 +435,31 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
         void refresh(int account) {
             boolean active = VelvetConfig.ghostModeEnabled;
             boolean isDark = Theme.isCurrentThemeDark();
+            boolean amoled = isDark && VelvetConfig.pureAmoledEnabled;
             int accent = VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark);
             int textOnAccent = VelvetColorMath.deriveTextOnAccent(accent);
 
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(VelvetConfig.cardRadiusDp));
             if (active) {
-                bg.setColor(VelvetColorMath.withAlpha(accent, isDark ? 215 : 235));
-                bg.setStroke(dp(1), VelvetColorMath.withAlpha(0xFFFFFFFF, 110));
-                icon.setColorFilter(textOnAccent);
-                title.setTextColor(textOnAccent);
+                boolean monoDark = isDark && VelvetColorMath.isMonochrome(accent);
+                if (monoDark) {
+                    // Smoked pearl Liquid Glass banner on Dark/AMOLED + White accent
+                    int[] glassStops = VelvetColorMath.computeGlassBubbleOutStops(accent, true, amoled, 0.8f);
+                    bg.setOrientation(GradientDrawable.Orientation.TL_BR);
+                    bg.setColors(glassStops);
+                    bg.setStroke(dp(1), 0x80FFFFFF);
+                    int fg = 0xFFFFFFFF;
+                    icon.setColorFilter(fg);
+                    title.setTextColor(fg);
+                    subtitle.setTextColor(0xD6E2E8F0);
+                } else {
+                    bg.setColor(VelvetColorMath.withAlpha(accent, isDark ? 198 : 225));
+                    bg.setStroke(dp(1), VelvetColorMath.withAlpha(0xFFFFFFFF, 128));
+                    icon.setColorFilter(textOnAccent);
+                    title.setTextColor(textOnAccent);
+                    subtitle.setTextColor(VelvetColorMath.withAlpha(textOnAccent, 215));
+                }
                 title.setText(LocaleController.getString(R.string.VelvetGhostStatusOn));
 
                 TLRPC.User self = null;
@@ -459,14 +474,17 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
                 if (self != null && VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
                     String statusStr = LocaleController.formatUserStatus(account, self);
                     subtitle.setText(LocaleController.formatString(R.string.VelvetGhostLiveStatus, statusStr));
-                    subtitle.setTextColor(VelvetColorMath.withAlpha(textOnAccent, 215));
                     subtitle.setVisibility(VISIBLE);
                 } else {
                     subtitle.setVisibility(GONE);
                 }
             } else {
-                bg.setColor(isDark ? 0xB8181824 : 0xDCFFFFFF);
-                bg.setStroke(dp(1), isDark ? 0x38FFFFFF : 0x26000000);
+                int cardFill = VelvetColorMath.computeGlassCardFill(
+                        amoled ? VelvetColorMath.COLOR_AMOLED_SURFACE : (isDark ? 0xFF181824 : 0xFFFFFFFF),
+                        accent, isDark, amoled, 0.78f
+                );
+                bg.setColor(cardFill);
+                bg.setStroke(dp(1), VelvetColorMath.computeGlassRimColor(accent, isDark, 0.78f));
                 int muted = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
                 icon.setColorFilter(muted);
                 title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));

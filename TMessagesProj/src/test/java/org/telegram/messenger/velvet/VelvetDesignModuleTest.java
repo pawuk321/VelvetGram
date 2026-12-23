@@ -502,6 +502,207 @@ public class VelvetDesignModuleTest {
         assertEquals(0xFF424449, VelvetColorMath.recolorBlueAccent(0xFF424449, amethyst, false));
     }
 
+    @Test
+    public void glassMath_outgoingBubblesAreTrueLiquidGlassAndMonochromeSafeOnAmoled() {
+        // Monochrome detection & neutral gradient shifting (never injects cyan/pink into white/pearl)
+        assertTrue(VelvetColorMath.isMonochrome(0xFFFFFFFF));
+        assertTrue(VelvetColorMath.isMonochrome(0xFFE2E8F0));
+        assertFalse(VelvetColorMath.isMonochrome(0xFF8B5CF6));
+        assertFalse(VelvetColorMath.isMonochrome(0xFF10B981));
+
+        float[] hsv = new float[3];
+        int shiftedWhiteCool = VelvetColorMath.shiftGradientTone(0xFFFFFFFF, false);
+        int shiftedWhiteWarm = VelvetColorMath.shiftGradientTone(0xFFE2E8F0, true);
+        VelvetColorMath.rgbToHsv(shiftedWhiteCool, hsv);
+        assertTrue("Monochrome cool shift must stay neutral (low saturation), got " + hsv[1], hsv[1] < 0.22f);
+        VelvetColorMath.rgbToHsv(shiftedWhiteWarm, hsv);
+        assertTrue("Monochrome warm shift must stay neutral (low saturation), got " + hsv[1], hsv[1] < 0.22f);
+
+        // Outgoing Liquid Glass bubbles must be translucent across all swatches and modes
+        boolean[][] modes = new boolean[][] {
+                { false, false },
+                { true, false },
+                { true, true }
+        };
+        for (int swatch : VelvetConfig.ACCENT_SWATCHES) {
+            for (boolean[] mode : modes) {
+                int[] low = VelvetColorMath.computeGlassBubbleOutStops(swatch, mode[0], mode[1], 0.2f);
+                int[] high = VelvetColorMath.computeGlassBubbleOutStops(swatch, mode[0], mode[1], 0.95f);
+                assertEquals(2, low.length);
+                assertEquals(2, high.length);
+                assertTrue("Outgoing glass top must be translucent (<255)", VelvetColorMath.alpha(high[0]) < 240);
+                assertTrue("Outgoing glass bottom must be translucent (<255)", VelvetColorMath.alpha(high[1]) < 245);
+                assertTrue("Higher intensity must yield clearer glass", VelvetColorMath.alpha(high[0]) < VelvetColorMath.alpha(low[0]));
+            }
+        }
+
+        // AMOLED + White/Pearl outgoing bubble must be deep smoked-crystal glass (NOT bright white slab) with crisp white text
+        VelvetColorMath.VelvetPalette amoledPearl = VelvetColorMath.computePalette(0xFFE2E8F0, true, true);
+        assertTrue("AMOLED pearl outgoing bubble must be dark smoked glass, got lum="
+                + VelvetColorMath.relativeLuminance(amoledPearl.outBubble1),
+                VelvetColorMath.relativeLuminance(amoledPearl.outBubble1) < 0.08);
+        assertEquals(0xFFFFFFFF, amoledPearl.outTextColor);
+        assertTrue(VelvetColorMath.contrastRatio(amoledPearl.outTextColor, amoledPearl.outBubble1) > 10.0);
+
+        // Popup glass fill is translucent across all modes
+        int popupAmoled = VelvetColorMath.computeGlassPopupFill(0xFF0C0C12, 0xFFE2E8F0, true, true, 0.85f);
+        int popupDark = VelvetColorMath.computeGlassPopupFill(0xFF1E2230, 0xFF8B5CF6, true, false, 0.85f);
+        int popupLight = VelvetColorMath.computeGlassPopupFill(0xFFFFFFFF, 0xFF8B5CF6, false, false, 0.85f);
+        assertTrue(VelvetColorMath.alpha(popupAmoled) < 230 && VelvetColorMath.alpha(popupAmoled) > 170);
+        assertTrue(VelvetColorMath.alpha(popupDark) < 230 && VelvetColorMath.alpha(popupDark) > 170);
+        assertTrue(VelvetColorMath.alpha(popupLight) < 240 && VelvetColorMath.alpha(popupLight) > 190);
+    }
+
+    @Test
+    public void config_amoledPearlPresetAndLocalEmojiStatusPersistence() {
+        VelvetConfig.applyPresetValues(VelvetConfig.PRESET_AMOLED_PEARL);
+        assertTrue(VelvetConfig.pureAmoledEnabled);
+        assertTrue(VelvetConfig.isLiquidGlassActive());
+        assertEquals(0xFFE2E8F0, VelvetConfig.customAccentColor);
+        assertEquals(84, VelvetConfig.blurIntensity);
+
+        // Local Emoji Status save, expiry, multi-account isolation, and restoration onto TLRPC.User
+        VelvetConfig.clearLocalEmojiStatusMemoryCache();
+        VelvetConfig.localPremiumEnabled = true;
+
+        long userA = 10001L;
+        long userB = 20002L;
+        long docA = 5368324170671202286L;
+        int now = 1_760_000_000;
+
+        assertEquals(0L, VelvetConfig.getLocalEmojiStatusDocumentId(userA));
+        VelvetConfig.saveLocalEmojiStatus(userA, docA, now + 3600);
+        assertEquals(docA, VelvetConfig.getLocalEmojiStatusDocumentId(userA));
+        assertEquals(now + 3600, VelvetConfig.getLocalEmojiStatusUntil(userA));
+        assertEquals(0L, VelvetConfig.getLocalEmojiStatusDocumentId(userB));
+
+        // Restore onto a non-real-premium user (simulating app restart / server user overwrite)
+        org.telegram.tgnet.TLRPC.TL_user selfUser = new org.telegram.tgnet.TLRPC.TL_user();
+        selfUser.id = userA;
+        selfUser.self = true;
+        selfUser.premium = false;
+        assertTrue(VelvetConfig.applyLocalEmojiStatusIfNeeded(selfUser, false, now));
+        assertTrue(selfUser.emoji_status instanceof org.telegram.tgnet.TLRPC.TL_emojiStatus);
+        assertEquals(docA, ((org.telegram.tgnet.TLRPC.TL_emojiStatus) selfUser.emoji_status).document_id);
+        assertTrue((selfUser.flags & org.telegram.tgnet.TLObject.FLAG_30) != 0);
+
+        // Never overwrite a real server Premium account
+        org.telegram.tgnet.TLRPC.TL_user realPremiumUser = new org.telegram.tgnet.TLRPC.TL_user();
+        realPremiumUser.id = userA;
+        realPremiumUser.premium = true;
+        assertFalse(VelvetConfig.applyLocalEmojiStatusIfNeeded(realPremiumUser, true, now));
+        assertEquals(null, realPremiumUser.emoji_status);
+
+        // Expired local status auto-clears cleanly
+        assertEquals(null, VelvetConfig.buildLocalEmojiStatus(userA, now + 4000));
+        assertEquals(0L, VelvetConfig.getLocalEmojiStatusDocumentId(userA));
+
+        // Clearing status works and saving 0 clears too
+        VelvetConfig.saveLocalEmojiStatus(userA, docA, 0);
+        assertEquals(docA, VelvetConfig.getLocalEmojiStatusDocumentId(userA));
+        VelvetConfig.saveLocalEmojiStatus(userA, 0L, 0);
+        assertEquals(0L, VelvetConfig.getLocalEmojiStatusDocumentId(userA));
+        VelvetConfig.clearLocalEmojiStatusMemoryCache();
+    }
+
+    @Test
+    public void glassHelper_typingGlowStrengthCurveIsBoundedAndSmooth() {
+        assertEquals(0f, VelvetGlassHelper.computeTypingGlowStrength(0L, 1000L), 1e-5f);
+        assertEquals(0f, VelvetGlassHelper.computeTypingGlowStrength(2000L, 1000L), 1e-5f);
+        assertEquals(1.0f, VelvetGlassHelper.computeTypingGlowStrength(1000L, 1000L), 1e-5f);
+        float mid = VelvetGlassHelper.computeTypingGlowStrength(1000L, 1230L);
+        assertTrue("Mid decay should be strictly in (0, 1), got " + mid, mid > 0.1f && mid < 0.6f);
+        assertEquals(0f, VelvetGlassHelper.computeTypingGlowStrength(1000L, 1500L), 1e-5f);
+
+        // Continuous monotonic horizontal sweep moves across [0.12, 0.88] without resetting
+        float p0 = VelvetGlassHelper.computeTypingGlowPhase(0L);
+        float pQuarter = VelvetGlassHelper.computeTypingGlowPhase(240L);
+        float pHalf = VelvetGlassHelper.computeTypingGlowPhase(480L);
+        assertEquals(0.12f, p0, 1e-3f);
+        assertTrue("Quarter sweep should be centered ~0.5, got " + pQuarter, pQuarter > 0.45f && pQuarter < 0.55f);
+        assertEquals(0.88f, pHalf, 1e-3f);
+    }
+
+    @Test
+    public void glassBubbles_compositedWcagContrastAcrossAllSwatchesAndModes() {
+        int[][] modeBackgrounds = new int[][] {
+                { 0, 0, 0xFFECEFF6 }, // Light
+                { 1, 0, 0xFF0E1118 }, // Dark
+                { 1, 1, 0xFF000000 }  // Pure AMOLED
+        };
+        for (int swatch : VelvetConfig.ACCENT_SWATCHES) {
+            for (int[] cfg : modeBackgrounds) {
+                boolean isDark = cfg[0] == 1;
+                boolean amoled = cfg[1] == 1;
+                int chatBg = cfg[2];
+
+                VelvetColorMath.VelvetPalette palette = VelvetColorMath.computePalette(swatch, isDark, amoled);
+                int[] stops = VelvetColorMath.computeGlassBubbleOutStops(swatch, isDark, amoled, 0.82f);
+                int compositedTop = VelvetColorMath.compositeOver(stops[0], chatBg);
+                int compositedBot = VelvetColorMath.compositeOver(stops[1], chatBg);
+
+                double topContrast = VelvetColorMath.contrastRatio(palette.outTextColor, compositedTop);
+                double botContrast = VelvetColorMath.contrastRatio(palette.outTextColor, compositedBot);
+                double linkContrast = VelvetColorMath.contrastRatio(palette.outLinkColor, compositedTop);
+
+                assertTrue("Swatch " + VelvetColorMath.toHexString(swatch) + " dark=" + isDark + " amoled=" + amoled
+                                + " top contrast too low: " + topContrast, topContrast >= 4.5);
+                assertTrue("Swatch " + VelvetColorMath.toHexString(swatch) + " dark=" + isDark + " amoled=" + amoled
+                                + " bottom contrast too low: " + botContrast, botContrast >= 4.5);
+                assertTrue("Swatch " + VelvetColorMath.toHexString(swatch) + " dark=" + isDark + " amoled=" + amoled
+                                + " link contrast too low: " + linkContrast, linkContrast >= 4.5);
+
+                if (isDark) {
+                    assertEquals("Dark mode outgoing text must always be crisp white for swatch "
+                            + VelvetColorMath.toHexString(swatch), 0xFFFFFFFF, palette.outTextColor);
+                }
+            }
+        }
+
+        // Pure White & Pearl Monochrome accents must pair with dark charcoal icons/text (>12:1 contrast)
+        assertTrue(VelvetColorMath.contrastRatio(VelvetColorMath.deriveTextOnAccent(0xFFFFFFFF), 0xFFFFFFFF) > 15.0);
+        assertTrue(VelvetColorMath.contrastRatio(VelvetColorMath.deriveTextOnAccent(0xFFE2E8F0), 0xFFE2E8F0) > 12.0);
+    }
+
+    @Test
+    public void localPremium_peerColorsAndToggleSyncPersistCleanly() {
+        VelvetConfig.clearLocalEmojiStatusMemoryCache();
+        VelvetConfig.localPremiumEnabled = true;
+
+        long userId = 77_001L;
+        long statusDocId = 5111222333444L;
+        long nameBgEmoji = 5222333444555L;
+        long profBgEmoji = 5333444555666L;
+        int now = 1_760_000_000;
+
+        VelvetConfig.saveLocalEmojiStatus(userId, statusDocId, 0);
+        VelvetConfig.saveLocalPeerColors(userId, true, 5, nameBgEmoji, true, 9, profBgEmoji);
+
+        org.telegram.tgnet.TLRPC.TL_user freshUser = new org.telegram.tgnet.TLRPC.TL_user();
+        freshUser.id = userId;
+        freshUser.self = true;
+        freshUser.premium = false;
+
+        assertTrue(VelvetConfig.applyLocalEmojiStatusIfNeeded(freshUser, false, now));
+        assertTrue(freshUser.emoji_status instanceof org.telegram.tgnet.TLRPC.TL_emojiStatus);
+        assertEquals(statusDocId, ((org.telegram.tgnet.TLRPC.TL_emojiStatus) freshUser.emoji_status).document_id);
+        assertTrue(freshUser.color != null && freshUser.color.color == 5 && freshUser.color.background_emoji_id == nameBgEmoji);
+        assertTrue(freshUser.profile_color != null && freshUser.profile_color.color == 9 && freshUser.profile_color.background_emoji_id == profBgEmoji);
+
+        // Toggling Local Premium OFF clears active emoji_status on user; toggling back ON restores it
+        VelvetConfig.localPremiumEnabled = false;
+        VelvetConfig.syncLocalEmojiStatusOnToggle(freshUser, false, now);
+        assertEquals(null, freshUser.emoji_status);
+        assertEquals(0, freshUser.flags & org.telegram.tgnet.TLObject.FLAG_30);
+
+        VelvetConfig.localPremiumEnabled = true;
+        VelvetConfig.syncLocalEmojiStatusOnToggle(freshUser, false, now);
+        assertTrue(freshUser.emoji_status instanceof org.telegram.tgnet.TLRPC.TL_emojiStatus);
+        assertEquals(statusDocId, ((org.telegram.tgnet.TLRPC.TL_emojiStatus) freshUser.emoji_status).document_id);
+
+        VelvetConfig.clearLocalEmojiStatusMemoryCache();
+    }
+
     private static java.util.Set<String> parseStringKeys(java.io.File xmlFile) throws Exception {
         javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
         org.w3c.dom.Document doc = factory.newDocumentBuilder().parse(xmlFile);

@@ -5,6 +5,10 @@ import android.content.SharedPreferences;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.tgnet.TLObject;
+import org.telegram.tgnet.TLRPC;
+
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * High-performance configuration store for VelvetGram's native Design module.
@@ -23,6 +27,8 @@ public final class VelvetConfig {
     public static final int PRESET_MATERIAL_YOU = 3;
     public static final int PRESET_MINIMAL_SOFT = 4;
     public static final int PRESET_STOCK = 5;
+    public static final int PRESET_AMOLED_PEARL = 6;
+    private static final int MAX_PRESET = PRESET_AMOLED_PEARL;
 
     // Animation physics styles
     public static final int ANIM_OFF = 0;
@@ -41,7 +47,8 @@ public final class VelvetConfig {
             0xFF06B6D4, // Arctic Cyan
             0xFF3B82F6, // Sapphire Blue
             0xFF6366F1, // Indigo Neon
-            0xFFE2E8F0  // Pearl Monochrome
+            0xFFE2E8F0, // Pearl Monochrome
+            0xFFFFFFFF  // Pure White
     };
 
     // Bounds
@@ -109,6 +116,12 @@ public final class VelvetConfig {
 
     private static volatile boolean loaded = false;
 
+    // Per-account persisted local emoji status & peer/profile colors (for Local Premium across restarts)
+    private static final ConcurrentHashMap<Long, Long> localEmojiStatusDocIds = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, Integer> localEmojiStatusUntils = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Long, int[]> localPeerColors = new ConcurrentHashMap<>(); // [hasName, nameColor, hasProfile, profileColor]
+    private static final ConcurrentHashMap<Long, long[]> localPeerBgEmojis = new ConcurrentHashMap<>(); // [nameBgEmojiId, profileBgEmojiId]
+
     private VelvetConfig() {
     }
 
@@ -148,7 +161,7 @@ public final class VelvetConfig {
             return;
         }
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        designPreset = clamp(prefs.getInt("designPreset", PRESET_VELVET_NOIR), PRESET_CUSTOM, PRESET_STOCK);
+        designPreset = clamp(prefs.getInt("designPreset", PRESET_VELVET_NOIR), PRESET_CUSTOM, MAX_PRESET);
         customAccentEnabled = prefs.getBoolean("customAccentEnabled", true);
         customAccentColor = VelvetColorMath.opaque(prefs.getInt("customAccentColor", 0xFF8B5CF6));
         materialYouEnabled = prefs.getBoolean("materialYouEnabled", false);
@@ -249,7 +262,7 @@ public final class VelvetConfig {
      * Call {@link #saveConfig()} and {@link VelvetThemeEngine#applyAndRefresh(Context)} afterwards.
      */
     public static void applyPresetValues(int preset) {
-        designPreset = clamp(preset, PRESET_VELVET_NOIR, PRESET_STOCK);
+        designPreset = clamp(preset, PRESET_VELVET_NOIR, MAX_PRESET);
         switch (designPreset) {
             case PRESET_VELVET_NOIR:
                 customAccentEnabled = true;
@@ -343,6 +356,25 @@ public final class VelvetConfig {
                 sendBounceAnimation = true;
                 listEntranceAnimation = false;
                 animationStyle = ANIM_SUBTLE;
+                break;
+
+            case PRESET_AMOLED_PEARL:
+                customAccentEnabled = true;
+                customAccentColor = 0xFFE2E8F0;
+                materialYouEnabled = false;
+                pureAmoledEnabled = true;
+                frostedBlurEnabled = true;
+                liquidGlassEnabled = true;
+                blurIntensity = 84;
+                avatarRadiusDp = 16;
+                bubbleRadiusDp = 18;
+                cardRadiusDp = 20;
+                inputBarRadiusDp = 24;
+                fabRadiusDp = 16;
+                typingSpringAnimation = true;
+                sendBounceAnimation = true;
+                listEntranceAnimation = true;
+                animationStyle = ANIM_VELVET_SPRING;
                 break;
 
             case PRESET_STOCK:
@@ -457,5 +489,270 @@ public final class VelvetConfig {
         ghostOfflineAfterSend = true;
         ghostReadOnSend = false;
         saveConfig();
+    }
+
+    /**
+     * Persists a local animated emoji status for {@code userId} so it survives app restarts
+     * and server user syncs when using Local Telegram Premium.
+     */
+    public static void saveLocalEmojiStatus(long userId, long documentId, int untilSec) {
+        if (userId == 0L) {
+            return;
+        }
+        if (documentId == 0L) {
+            clearLocalEmojiStatus(userId);
+            return;
+        }
+        int safeUntil = Math.max(0, untilSec);
+        localEmojiStatusDocIds.put(userId, documentId);
+        localEmojiStatusUntils.put(userId, safeUntil);
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx != null) {
+            try {
+                SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit()
+                        .putLong("localEmojiStatusDoc_" + userId, documentId)
+                        .putInt("localEmojiStatusUntil_" + userId, safeUntil)
+                        .apply();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /**
+     * Clears any saved local emoji status for {@code userId} (restoring default Premium star).
+     */
+    public static void clearLocalEmojiStatus(long userId) {
+        if (userId == 0L) {
+            return;
+        }
+        localEmojiStatusDocIds.put(userId, 0L);
+        localEmojiStatusUntils.put(userId, 0);
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx != null) {
+            try {
+                SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit()
+                        .remove("localEmojiStatusDoc_" + userId)
+                        .remove("localEmojiStatusUntil_" + userId)
+                        .apply();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    public static long getLocalEmojiStatusDocumentId(long userId) {
+        if (userId == 0L) {
+            return 0L;
+        }
+        Long cached = localEmojiStatusDocIds.get(userId);
+        if (cached != null) {
+            return cached;
+        }
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx != null) {
+            try {
+                SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                long docId = prefs.getLong("localEmojiStatusDoc_" + userId, 0L);
+                int until = prefs.getInt("localEmojiStatusUntil_" + userId, 0);
+                localEmojiStatusDocIds.put(userId, docId);
+                localEmojiStatusUntils.put(userId, until);
+                return docId;
+            } catch (Throwable ignored) {
+            }
+        }
+        return 0L;
+    }
+
+    public static int getLocalEmojiStatusUntil(long userId) {
+        if (userId == 0L) {
+            return 0;
+        }
+        Integer cached = localEmojiStatusUntils.get(userId);
+        if (cached != null) {
+            return cached;
+        }
+        getLocalEmojiStatusDocumentId(userId);
+        Integer loadedUntil = localEmojiStatusUntils.get(userId);
+        return loadedUntil != null ? loadedUntil : 0;
+    }
+
+    /**
+     * Builds a {@link TLRPC.TL_emojiStatus} for {@code userId} if a non-expired local emoji status
+     * is saved; returns {@code null} otherwise (and auto-clears expired statuses).
+     */
+    public static TLRPC.TL_emojiStatus buildLocalEmojiStatus(long userId, int nowSec) {
+        long docId = getLocalEmojiStatusDocumentId(userId);
+        if (docId == 0L) {
+            return null;
+        }
+        int until = getLocalEmojiStatusUntil(userId);
+        if (until > 0 && nowSec > 0 && until <= nowSec) {
+            clearLocalEmojiStatus(userId);
+            return null;
+        }
+        TLRPC.TL_emojiStatus status = new TLRPC.TL_emojiStatus();
+        status.document_id = docId;
+        if (until > 0) {
+            status.flags |= 1;
+            status.until = until;
+        }
+        return status;
+    }
+
+    /**
+     * Persists local name/reply color + background emoji and profile color + background emoji for
+     * {@code userId} when using Local Telegram Premium so they survive app restarts and server syncs.
+     */
+    public static void saveLocalPeerColors(
+            long userId,
+            boolean hasNameColor,
+            int nameColorId,
+            long nameBgEmojiId,
+            boolean hasProfileColor,
+            int profileColorId,
+            long profileBgEmojiId) {
+        if (userId == 0L) {
+            return;
+        }
+        int[] colors = new int[] {
+                hasNameColor ? 1 : 0,
+                nameColorId,
+                hasProfileColor ? 1 : 0,
+                profileColorId
+        };
+        long[] emojis = new long[] { nameBgEmojiId, profileBgEmojiId };
+        localPeerColors.put(userId, colors);
+        localPeerBgEmojis.put(userId, emojis);
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx != null) {
+            try {
+                SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit()
+                        .putBoolean("localPeerHasName_" + userId, hasNameColor)
+                        .putInt("localPeerNameColor_" + userId, nameColorId)
+                        .putLong("localPeerNameEmoji_" + userId, nameBgEmojiId)
+                        .putBoolean("localPeerHasProf_" + userId, hasProfileColor)
+                        .putInt("localPeerProfColor_" + userId, profileColorId)
+                        .putLong("localPeerProfEmoji_" + userId, profileBgEmojiId)
+                        .apply();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static void ensureLocalPeerColorsLoaded(long userId) {
+        if (userId == 0L || localPeerColors.containsKey(userId)) {
+            return;
+        }
+        Context ctx = ApplicationLoader.applicationContext;
+        if (ctx == null) {
+            return;
+        }
+        try {
+            SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            boolean hasName = prefs.getBoolean("localPeerHasName_" + userId, false);
+            int nameColor = prefs.getInt("localPeerNameColor_" + userId, -1);
+            long nameEmoji = prefs.getLong("localPeerNameEmoji_" + userId, 0L);
+            boolean hasProf = prefs.getBoolean("localPeerHasProf_" + userId, false);
+            int profColor = prefs.getInt("localPeerProfColor_" + userId, -1);
+            long profEmoji = prefs.getLong("localPeerProfEmoji_" + userId, 0L);
+            localPeerColors.put(userId, new int[] { hasName ? 1 : 0, nameColor, hasProf ? 1 : 0, profColor });
+            localPeerBgEmojis.put(userId, new long[] { nameEmoji, profEmoji });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Restores saved local peer/profile colors and background emojis onto {@code user} when Local
+     * Premium is active and the account does not have real server-side Telegram Premium.
+     */
+    public static boolean applyLocalPeerColorsIfNeeded(TLRPC.User user, boolean isRealPremium) {
+        if (user == null || user.id == 0L || !localPremiumEnabled || isRealPremium) {
+            return false;
+        }
+        ensureLocalPeerColorsLoaded(user.id);
+        int[] colors = localPeerColors.get(user.id);
+        long[] emojis = localPeerBgEmojis.get(user.id);
+        if (colors == null || emojis == null) {
+            return false;
+        }
+        boolean applied = false;
+        if (colors[0] != 0) {
+            TLRPC.TL_peerColor peerColor = new TLRPC.TL_peerColor();
+            if (colors[1] >= 0) {
+                peerColor.flags |= 1;
+                peerColor.color = colors[1];
+            }
+            if (emojis[0] != 0L) {
+                peerColor.flags |= 2;
+                peerColor.background_emoji_id = emojis[0];
+            }
+            user.color = peerColor;
+            user.flags2 |= 256;
+            applied = true;
+        }
+        if (colors[2] != 0) {
+            TLRPC.TL_peerColor profColor = new TLRPC.TL_peerColor();
+            if (colors[3] >= 0) {
+                profColor.flags |= 1;
+                profColor.color = colors[3];
+            }
+            if (emojis[1] != 0L) {
+                profColor.flags |= 2;
+                profColor.background_emoji_id = emojis[1];
+            }
+            user.profile_color = profColor;
+            user.flags2 |= 512;
+            applied = true;
+        }
+        return applied;
+    }
+
+    /**
+     * Restores the saved local emoji status (and local peer/profile colors) onto {@code user} when
+     * Local Premium is active and the account does not have real server-side Telegram Premium (so
+     * restarts and server user syncs never wipe the user's chosen emoji status).
+     */
+    public static boolean applyLocalEmojiStatusIfNeeded(TLRPC.User user, boolean isRealPremium, int nowSec) {
+        if (user == null || user.id == 0L || isRealPremium) {
+            return false;
+        }
+        if (!loaded && ApplicationLoader.applicationContext != null) {
+            loadConfig();
+        }
+        if (!localPremiumEnabled) {
+            return false;
+        }
+        boolean applied = applyLocalPeerColorsIfNeeded(user, false);
+        TLRPC.TL_emojiStatus localStatus = buildLocalEmojiStatus(user.id, nowSec);
+        if (localStatus != null) {
+            user.emoji_status = localStatus;
+            user.flags |= TLObject.FLAG_30;
+            applied = true;
+        }
+        return applied;
+    }
+
+    /**
+     * Synchronizes {@code user.emoji_status} immediately when the user toggles Local Premium ON/OFF.
+     */
+    public static void syncLocalEmojiStatusOnToggle(TLRPC.User user, boolean isRealPremium, int nowSec) {
+        if (user == null || user.id == 0L || isRealPremium) {
+            return;
+        }
+        if (localPremiumEnabled) {
+            applyLocalEmojiStatusIfNeeded(user, false, nowSec);
+        } else {
+            user.emoji_status = null;
+            user.flags &= ~TLObject.FLAG_30;
+        }
+    }
+
+    public static void clearLocalEmojiStatusMemoryCache() {
+        localEmojiStatusDocIds.clear();
+        localEmojiStatusUntils.clear();
+        localPeerColors.clear();
+        localPeerBgEmojis.clear();
     }
 }

@@ -707,14 +707,39 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         protected void dispatchDraw(Canvas canvas) {
             if (drawBackground && !blurredBackground) {
                 shadowDrawable.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
+                // VelvetGram start
+                boolean velvetGlassDialog = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+                // VelvetGram end
                 if (topView != null && notDrawBackgroundOnTopView) {
                     int clipTop = topView.getBottom();
                     canvas.save();
                     canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
-                    shadowDrawable.draw(canvas);
+                    if (velvetGlassDialog) {
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassPopupCard(
+                                canvas,
+                                shadowDrawable.getBounds(),
+                                backgroundPaddings,
+                                dp(22),
+                                1f,
+                                backgroundColor
+                        );
+                    } else {
+                        shadowDrawable.draw(canvas);
+                    }
                     canvas.restore();
                 } else {
-                    shadowDrawable.draw(canvas);
+                    if (velvetGlassDialog) {
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassPopupCard(
+                                canvas,
+                                shadowDrawable.getBounds(),
+                                backgroundPaddings,
+                                dp(22),
+                                1f,
+                                backgroundColor
+                        );
+                    } else {
+                        shadowDrawable.draw(canvas);
+                    }
                 }
             }
             super.dispatchDraw(canvas);

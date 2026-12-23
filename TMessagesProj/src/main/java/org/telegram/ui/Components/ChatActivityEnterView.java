@@ -4677,6 +4677,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                     canvas.save();
                     canvas.scale(s, s, backgroundRect.centerX(), backgroundRect.centerY());
                     canvas.drawRoundRect(backgroundRect, r, r, paint);
+                    // VelvetGram start
+                    if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                        canvas.save();
+                        canvas.translate(backgroundRect.left, backgroundRect.top);
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassOverlayOnBounds(
+                                canvas, backgroundRect.width(), backgroundRect.height(), r
+                        );
+                        canvas.restore();
+                    }
+                    // VelvetGram end
                     canvas.restore();
                 }
                 super.dispatchDraw(canvas);
@@ -4859,13 +4869,24 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         audioVideoSendButton = new ChatActivityEnterViewAnimatedIconView(context, 24) {
             private final Rect tmpRectF = new Rect();
+            // VelvetGram start
+            private int lastVelvetIconColor = 0;
+            // VelvetGram end
             @Override
             public void draw(@NonNull Canvas canvas) {
                 if (dictHold()) { // [DICT-HOLD] the dictation button's own glyph (round video, where allowed: the camera)
                     if (dictHoldIcon == null) {
                         dictHoldIcon = getResources().getDrawable(R.drawable.input_dictation).mutate();
-                        dictHoldIcon.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
                     }
+                    // VelvetGram start
+                    int velvetDictIconColor = org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(
+                            getThemedColor(Theme.key_chat_messagePanelSend)
+                    );
+                    if (velvetDictIconColor != lastVelvetIconColor) {
+                        lastVelvetIconColor = velvetDictIconColor;
+                        dictHoldIcon.setColorFilter(new PorterDuffColorFilter(velvetDictIconColor, PorterDuff.Mode.SRC_IN));
+                    }
+                    // VelvetGram end
                     final int cx = getMeasuredWidth() / 2, cy = getMeasuredHeight() / 2, h = dp(12);
                     dictHoldIcon.setBounds(cx - h, cy - h, cx + h, cy + h);
                     dictHoldIcon.draw(canvas);
@@ -4876,6 +4897,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                     d.setBounds(tmpRectF);
                     d.draw(canvas);
                 } else {
+                    // VelvetGram start
+                    int desiredColor = org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(
+                            getThemedColor(Theme.key_chat_messagePanelSend)
+                    );
+                    if (desiredColor != lastVelvetIconColor) {
+                        lastVelvetIconColor = desiredColor;
+                        setColorFilter(new PorterDuffColorFilter(desiredColor, PorterDuff.Mode.SRC_IN));
+                    }
+                    // VelvetGram end
                     super.draw(canvas);
                 }
             }
@@ -10994,8 +11024,14 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden ? 0.5f : 1.0f);
         audioVideoButtonContainer.invalidate();
-        audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(audioVideoButtonContainerForbidden ?
-            getThemedColor(Theme.key_glass_defaultIcon) : Color.WHITE, PorterDuff.Mode.SRC_IN));
+        // VelvetGram start
+        int velvetVoiceIconColor = audioVideoButtonContainerForbidden
+                ? getThemedColor(Theme.key_glass_defaultIcon)
+                : org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(
+                        getThemedColor(Theme.key_chat_messagePanelSend)
+                );
+        audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(velvetVoiceIconColor, PorterDuff.Mode.SRC_IN));
+        // VelvetGram end
         audioVideoSendButton.invalidate();
         updateFieldHint(false);
         boolean currentModeVideo = isInVideoMode;
@@ -20155,6 +20191,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             // user 11-25: no halo around the send button while Always-AI rewrites (aiFx.drawGlow)
             if (isNewDesignSendButton) {
                 canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);
+                // VelvetGram start
+                if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                        && backgroundRect.width() > 2f && backgroundRect.height() > 2f) {
+                    canvas.save();
+                    canvas.translate(backgroundRect.left, backgroundRect.top);
+                    org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassOverlayOnBounds(
+                            canvas, backgroundRect.width(), backgroundRect.height(), dp(RADIUS)
+                    );
+                    canvas.restore();
+                }
+                // VelvetGram end
             }
             if (aiFxOn) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
 
@@ -20434,7 +20481,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         private int drawableColor, inactiveDrawableColor, drawableInverseColor;
 
         public void updateColors() {
-            int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            // VelvetGram start
+            int sendBgColor = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
+            int color = isNewDesignSendButton
+                    ? org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(sendBgColor)
+                    : sendBgColor;
+            // VelvetGram end
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
             int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
@@ -20446,7 +20498,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
             }
             if (isNewDesignSendButton) {
-                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+                backgroundPaint.setColor(sendBgColor);
             } else if (shouldDrawBackground()) {
                 backgroundPaint.setColor(getFillColor());
             } else {

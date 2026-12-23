@@ -228,6 +228,8 @@ public final class VelvetGlassWidgets {
             canvas.drawRoundRect(trackRect, rad, rad, trackRimPaint);
 
             // 2. Active glowing accent-harmonized gradient fill
+            boolean monoLight = VelvetColorMath.isMonochrome(accentColor)
+                    && VelvetColorMath.relativeLuminance(accentColor) > 0.62;
             if (thumbX > left + 0.5f) {
                 float fillRight = Math.max(left + trackH, thumbX);
                 if (cachedFillGradient == null
@@ -237,9 +239,16 @@ public final class VelvetGlassWidgets {
                     cachedGradAccent = accentColor;
                     cachedGradDark = isDark;
                     cachedGradWidth = usableW;
-                    int shiftedDeep = VelvetColorMath.shiftGradientTone(accentColor, false);
-                    int c1 = VelvetColorMath.blend(accentColor, shiftedDeep, isDark ? 0.36f : 0.22f);
-                    int c2 = VelvetColorMath.blend(accentColor, 0xFFFFFFFF, isDark ? 0.20f : 0.08f);
+                    int c1;
+                    int c2;
+                    if (monoLight) {
+                        c1 = isDark ? 0xFF8B95A8 : 0xFF94A3B8;
+                        c2 = isDark ? 0xFFF1F5F9 : 0xFFE2E8F0;
+                    } else {
+                        int shiftedDeep = VelvetColorMath.shiftGradientTone(accentColor, false);
+                        c1 = VelvetColorMath.blend(accentColor, shiftedDeep, isDark ? 0.36f : 0.22f);
+                        c2 = VelvetColorMath.blend(accentColor, 0xFFFFFFFF, isDark ? 0.20f : 0.08f);
+                    }
                     cachedFillGradient = new LinearGradient(left, 0f, right, 0f, c1, c2, Shader.TileMode.CLAMP);
                 }
                 fillRect.set(left, cy - rad, Math.min(right, fillRight), cy + rad);
@@ -253,14 +262,17 @@ public final class VelvetGlassWidgets {
             haloPaint.setColor(VelvetColorMath.withAlpha(accentColor, dragging ? 78 : 48));
             canvas.drawCircle(thumbX, cy, thumbR + dp(4.5f), haloPaint);
 
-            // 4. Crisp drop shadow + pure white thumb + accent rim
-            thumbShadowPaint.setColor(isDark ? 0x55000000 : 0x30000000);
+            // 4. Crisp drop shadow + pure white thumb + high-contrast rim
+            thumbShadowPaint.setColor(isDark ? 0x5A000000 : 0x34000000);
             canvas.drawCircle(thumbX, cy + dp(1.4f), thumbR, thumbShadowPaint);
 
             thumbPaint.setColor(0xFFFFFFFF);
             canvas.drawCircle(thumbX, cy, thumbR, thumbPaint);
 
-            thumbRingPaint.setColor(VelvetColorMath.withAlpha(accentColor, isDark ? 210 : 185));
+            int ringColor = monoLight
+                    ? (isDark ? 0x66121622 : 0x55475569)
+                    : VelvetColorMath.withAlpha(accentColor, isDark ? 210 : 185);
+            thumbRingPaint.setColor(ringColor);
             canvas.drawCircle(thumbX, cy, thumbR - dp(1f), thumbRingPaint);
         }
     }

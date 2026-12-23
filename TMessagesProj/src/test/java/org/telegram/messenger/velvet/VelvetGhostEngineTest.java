@@ -298,4 +298,107 @@ public class VelvetGhostEngineTest {
         VelvetGhostEngine.clearSelfOfflineCache();
         assertEquals(0, VelvetGhostEngine.getLastKnownSelfOfflineSec(0));
     }
+
+    @Test
+    public void ghostOn_explicitMarkReadBypassWorksEvenWhenReadOnSendIsOff_andTracksLocalReads() {
+        VelvetConfig.ghostModeEnabled = true;
+        VelvetConfig.ghostDontReadMessages = true;
+        VelvetConfig.ghostReadOnSend = false; // Read-on-reply is OFF!
+        VelvetGhostEngine.clearAllGhostLocalReads();
+
+        long dialogA = 555_001L;
+        long dialogB = 555_002L;
+
+        // Track locally cleared unread max ID monotonically
+        assertFalse(VelvetGhostEngine.hasGhostLocalRead(dialogA));
+        VelvetGhostEngine.recordGhostLocalRead(dialogA, 100);
+        VelvetGhostEngine.recordGhostLocalRead(dialogA, 80); // older ID must not downgrade
+        assertTrue(VelvetGhostEngine.hasGhostLocalRead(dialogA));
+        assertEquals(100, VelvetGhostEngine.getGhostLocalReadMaxId(dialogA));
+        VelvetGhostEngine.recordGhostLocalRead(dialogA, 145);
+        assertEquals(145, VelvetGhostEngine.getGhostLocalReadMaxId(dialogA));
+
+        // Explicit "Mark as Read" bypass works for dialogA even though ghostReadOnSend == false
+        long t0 = 90_000L;
+        TLRPC.TL_messages_readHistory reqA = new TLRPC.TL_messages_readHistory();
+        TLRPC.TL_inputPeerUser peerA = new TLRPC.TL_inputPeerUser();
+        peerA.user_id = dialogA;
+        reqA.peer = peerA;
+
+        TLRPC.TL_messages_readHistory reqB = new TLRPC.TL_messages_readHistory();
+        TLRPC.TL_inputPeerUser peerB = new TLRPC.TL_inputPeerUser();
+        peerB.user_id = dialogB;
+        reqB.peer = peerB;
+
+        assertEquals(VelvetGhostEngine.RequestDecision.BLOCK,
+                VelvetGhostEngine.evaluateOutgoingRequest(reqA, t0));
+
+        VelvetGhostEngine.allowReadForDialogTemporarily(dialogA, t0);
+        assertEquals(VelvetGhostEngine.RequestDecision.ALLOW,
+                VelvetGhostEngine.evaluateOutgoingRequest(reqA, t0 + 300L));
+        assertEquals(VelvetGhostEngine.RequestDecision.BLOCK,
+                VelvetGhostEngine.evaluateOutgoingRequest(reqB, t0 + 300L));
+
+        // Expires cleanly
+        assertEquals(VelvetGhostEngine.RequestDecision.BLOCK,
+                VelvetGhostEngine.evaluateOutgoingRequest(reqA, t0 + 3500L));
+
+        VelvetGhostEngine.clearGhostLocalRead(dialogA);
+        assertFalse(VelvetGhostEngine.hasGhostLocalRead(dialogA));
+        assertEquals(0, VelvetGhostEngine.getGhostLocalReadMaxId(dialogA));
+    }
+
+    @Test
+    public void ghostOn_dialogSyncReconciliationHidesAlreadyViewedMessages_butShowsNewIncomingMessages() {
+        VelvetConfig.ghostModeEnabled = true;
+        VelvetConfig.ghostDontReadMessages = true;
+        VelvetGhostEngine.clearAllGhostLocalReads();
+
+        long dialogId = 888_001L;
+        VelvetGhostEngine.recordGhostLocalRead(dialogId, 200);
+
+        // Case 1: Server resync returns unread_count=5 up to top_message=200 -> cleared cleanly
+        TLRPC.TL_dialog syncedSame = new TLRPC.TL_dialog();
+        syncedSame.id = dialogId;
+        syncedSame.top_message = 200;
+        syncedSame.read_inbox_max_id = 195;
+        syncedSame.unread_count = 5;
+        syncedSame.unread_mark = true;
+        assertTrue(VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(syncedSame));
+        assertEquals(0, syncedSame.unread_count);
+        assertFalse(syncedSame.unread_mark);
+        assertEquals(200, syncedSame.read_inbox_max_id);
+
+        // Case 2: Two NEW messages arrive (top_message=202, server says unread_count=7) -> shows only 2 unread
+        TLRPC.TL_dialog syncedNewer = new TLRPC.TL_dialog();
+        syncedNewer.id = dialogId;
+        syncedNewer.top_message = 202;
+        syncedNewer.read_inbox_max_id = 195;
+        syncedNewer.unread_count = 7;
+        assertTrue(VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(syncedNewer));
+        assertEquals(2, syncedNewer.unread_count);
+        assertEquals(200, syncedNewer.read_inbox_max_id);
+
+        // Case 3: Server caught up (read on another device or via "Mark as Read") -> auto-clears tracking
+        TLRPC.TL_dialog syncedRead = new TLRPC.TL_dialog();
+        syncedRead.id = dialogId;
+        syncedRead.top_message = 202;
+        syncedRead.read_inbox_max_id = 202;
+        syncedRead.unread_count = 0;
+        assertFalse(VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(syncedRead));
+        assertFalse(VelvetGhostEngine.hasGhostLocalRead(dialogId));
+
+        // Case 4: Secret chat ghost local read clears unread on resync
+        long secretDialogId = org.telegram.messenger.DialogObject.makeEncryptedDialogId(77);
+        VelvetGhostEngine.recordGhostLocalReadSecret(secretDialogId, 1_760_000_500);
+        TLRPC.TL_dialog secretDialog = new TLRPC.TL_dialog();
+        secretDialog.id = secretDialogId;
+        secretDialog.last_message_date = 1_760_000_500;
+        secretDialog.unread_count = 3;
+        secretDialog.unread_mark = true;
+        assertTrue(VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(secretDialog));
+        assertEquals(0, secretDialog.unread_count);
+        assertFalse(secretDialog.unread_mark);
+        VelvetGhostEngine.clearAllGhostLocalReads();
+    }
 }

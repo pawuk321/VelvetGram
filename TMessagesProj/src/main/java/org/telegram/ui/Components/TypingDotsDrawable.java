@@ -23,9 +23,14 @@ public class TypingDotsDrawable extends StatusDrawable {
 
     private int currentAccount = UserConfig.selectedAccount;
     private boolean isChat = false;
-    private float[] scales = new float[3];
+    private float[] scales = new float[] {1.48f, 1.48f, 1.48f};
     private float[] startTimes = new float[] {0, 150, 300};
     private float[] elapsedTimes = new float[] {0, 0, 0};
+    // VelvetGram start
+    private float velvetPhase = 0f;
+    private float[] velvetWaveOffset = new float[3];
+    private int[] velvetDotAlpha = new int[] {255, 255, 255};
+    // VelvetGram end
     private long lastUpdateTime = 0;
     private boolean started = false;
     private DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
@@ -62,6 +67,23 @@ public class TypingDotsDrawable extends StatusDrawable {
             dt = 50;
         }
 
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.animationStyle != org.telegram.messenger.velvet.VelvetConfig.ANIM_OFF) {
+            // Silky continuous harmonic liquid wave (zero 800ms reset hitch)
+            velvetPhase = (velvetPhase + dt * 0.0062f) % ((float) (Math.PI * 2.0));
+            for (int a = 0; a < 3; a++) {
+                float s = (float) Math.sin(velvetPhase - a * 0.92f);
+                float wave = 0.5f + 0.5f * s; // smooth [0..1]
+                float smooth = wave * wave * (3f - 2f * wave); // smoothstep for organic float
+                scales[a] = 1.48f + smooth * 0.88f;
+                velvetWaveOffset[a] = -AndroidUtilities.dpf2(2.35f) * smooth;
+                velvetDotAlpha[a] = Math.round(108 + 147 * smooth);
+            }
+            invalidateLimited();
+            return;
+        }
+        // VelvetGram end
+
         for (int a = 0; a < 3; a++) {
             elapsedTimes[a] += dt;
             float timeSinceStart = elapsedTimes[a] - startTimes[a];
@@ -89,6 +111,11 @@ public class TypingDotsDrawable extends StatusDrawable {
 
     public void start() {
         lastUpdateTime = System.currentTimeMillis();
+        // VelvetGram start
+        if (scales[0] < 1f) {
+            scales[0] = scales[1] = scales[2] = 1.48f;
+        }
+        // VelvetGram end
         started = true;
         invalidateSelf();
     }
@@ -97,7 +124,12 @@ public class TypingDotsDrawable extends StatusDrawable {
         for (int a = 0; a < 3; a++) {
             elapsedTimes[a] = 0;
             scales[a] = 1.33f;
+            // VelvetGram start
+            velvetWaveOffset[a] = 0f;
+            velvetDotAlpha[a] = 255;
+            // VelvetGram end
         }
+        velvetPhase = 0f;
         startTimes[0] = 0;
         startTimes[1] = 150;
         startTimes[2] = 300;
@@ -121,6 +153,18 @@ public class TypingDotsDrawable extends StatusDrawable {
             paint = currentPaint;
         }
 
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.animationStyle != org.telegram.messenger.velvet.VelvetConfig.ANIM_OFF) {
+            int savedAlpha = paint.getAlpha();
+            for (int a = 0; a < 3; a++) {
+                paint.setAlpha(Math.round(savedAlpha * (velvetDotAlpha[a] / 255f)));
+                canvas.drawCircle(x + AndroidUtilities.dp(3 + a * 6), y + velvetWaveOffset[a], scales[a] * AndroidUtilities.density, paint);
+            }
+            paint.setAlpha(savedAlpha);
+            checkUpdate();
+            return;
+        }
+        // VelvetGram end
         canvas.drawCircle(x + AndroidUtilities.dp(3), y, scales[0] * AndroidUtilities.density, paint);
         canvas.drawCircle(x + AndroidUtilities.dp(9), y, scales[1] * AndroidUtilities.density, paint);
         canvas.drawCircle(x + AndroidUtilities.dp(15), y, scales[2] * AndroidUtilities.density, paint);

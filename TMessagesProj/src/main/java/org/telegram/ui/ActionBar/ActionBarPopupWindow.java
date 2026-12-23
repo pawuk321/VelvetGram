@@ -531,7 +531,22 @@ public class ActionBarPopupWindow extends PopupWindow {
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);
                     }
                     backgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    backgroundDrawable.draw(canvas);
+                    // VelvetGram start
+                    if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                            && Color.alpha(backgroundColor) > 0
+                            && !(backgroundDrawable instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable)) {
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassPopupCard(
+                                canvas,
+                                AndroidUtilities.rectTmp2,
+                                bgPaddings,
+                                dp(16),
+                                (applyAlpha ? backAlpha : 255) / 255f,
+                                backgroundColor
+                        );
+                    } else {
+                        backgroundDrawable.draw(canvas);
+                    }
+                    // VelvetGram end
                     if (clipChildren) {
                         AndroidUtilities.rectTmp2.left += bgPaddings.left;
                         AndroidUtilities.rectTmp2.top += bgPaddings.top;

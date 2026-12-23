@@ -1382,6 +1382,26 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 super.dispatchDraw(canvas);
+                // VelvetGram start
+                if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                        && containerView != null
+                        && containerView.getVisibility() == View.VISIBLE
+                        && containerView.getAlpha() > 0.02f
+                        && shadowDrawable != null
+                        && containerView.getBackground() == shadowDrawable) {
+                    float sheetLeft = containerView.getLeft() + containerView.getTranslationX() + backgroundPaddingLeft;
+                    float sheetRight = containerView.getRight() + containerView.getTranslationX() - backgroundPaddingLeft;
+                    float sheetTop = containerView.getTop() + containerView.getTranslationY() + backgroundPaddingTop;
+                    org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassTopSheetRim(
+                            canvas,
+                            sheetLeft,
+                            sheetTop,
+                            sheetRight,
+                            dp(14),
+                            containerView.getAlpha()
+                    );
+                }
+                // VelvetGram end
                 mainContainerDispatchDraw(canvas);
             }
 

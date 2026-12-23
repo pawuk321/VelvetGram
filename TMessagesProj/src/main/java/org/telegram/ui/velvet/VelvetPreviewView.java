@@ -98,6 +98,7 @@ public class VelvetPreviewView extends View {
     private LinearGradient cachedOutBubbleRim;
     private LinearGradient cachedAvatarGradient;
     private LinearGradient cachedOutGradient;
+    private LinearGradient cachedOutGlossGradient;
     private LinearGradient cachedFabGradient;
 
     public VelvetPreviewView(Context context) {
@@ -309,7 +310,8 @@ public class VelvetPreviewView extends View {
             cachedBlurIntensity = VelvetConfig.blurIntensity;
 
             if (VelvetConfig.frostedBlurEnabled) {
-                int orb1Alpha = Math.round((isDark ? 68 : 42) * intensity);
+                boolean mono = VelvetColorMath.isMonochrome(palette.accent);
+                int orb1Alpha = Math.round((isDark ? (amoled ? (mono ? 22 : 34) : 64) : 40) * intensity);
                 cachedOrb1 = new RadialGradient(
                         cardRect.left + cardRect.width() * 0.24f,
                         cardRect.top + cardRect.height() * 0.22f,
@@ -318,14 +320,16 @@ public class VelvetPreviewView extends View {
                         VelvetColorMath.withAlpha(palette.accent, 0),
                         Shader.TileMode.CLAMP
                 );
-                int indigoStop = VelvetColorMath.blend(0xFF4F46E5, palette.outBubble2, 0.5f);
-                int orb2Alpha = Math.round((isDark ? 56 : 32) * intensity);
+                int secondaryOrb = mono
+                        ? (isDark ? 0xFFCBD5E1 : 0xFF94A3B8)
+                        : VelvetColorMath.shiftGradientTone(palette.accent, false);
+                int orb2Alpha = Math.round((isDark ? (amoled ? (mono ? 16 : 26) : 52) : 30) * intensity);
                 cachedOrb2 = new RadialGradient(
                         cardRect.right - cardRect.width() * 0.16f,
                         cardRect.bottom - cardRect.height() * 0.20f,
                         Math.max(1f, cardRect.width() * 0.46f),
-                        VelvetColorMath.withAlpha(indigoStop, orb2Alpha),
-                        VelvetColorMath.withAlpha(indigoStop, 0),
+                        VelvetColorMath.withAlpha(secondaryOrb, orb2Alpha),
+                        VelvetColorMath.withAlpha(secondaryOrb, 0),
                         Shader.TileMode.CLAMP
                 );
             } else {
@@ -356,25 +360,46 @@ public class VelvetPreviewView extends View {
                     Shader.TileMode.CLAMP
             );
 
+            int fabSecond = VelvetColorMath.isMonochrome(palette.accent)
+                    ? VelvetColorMath.blend(palette.accent, isDark ? 0xFF94A3B8 : 0xFFCBD5E1, 0.24f)
+                    : VelvetColorMath.shiftGradientTone(palette.accent, false);
             cachedAvatarGradient = new LinearGradient(
                     avatarRect.left, avatarRect.top,
                     avatarRect.right, avatarRect.bottom,
                     palette.accent,
-                    palette.outBubble2,
+                    fabSecond,
                     Shader.TileMode.CLAMP
             );
+            int outTopStop;
+            int outBotStop;
+            if (glassActive) {
+                int[] glassOut = VelvetColorMath.computeGlassBubbleOutStops(palette.accent, isDark, amoled, intensity);
+                outTopStop = glassOut[0];
+                outBotStop = glassOut[1];
+            } else {
+                outTopStop = palette.outBubble1;
+                outBotStop = palette.outBubble2;
+            }
             cachedOutGradient = new LinearGradient(
                     outBubbleRect.left, outBubbleRect.top,
                     outBubbleRect.right, outBubbleRect.bottom,
-                    palette.outBubble1,
-                    palette.outBubble2,
+                    outTopStop,
+                    outBotStop,
+                    Shader.TileMode.CLAMP
+            );
+            int outGlossAlpha = Math.round(isDark ? 30 + 26 * intensity : 52 + 28 * intensity);
+            cachedOutGlossGradient = new LinearGradient(
+                    0f, outBubbleRect.top,
+                    0f, outBubbleRect.top + outBubbleRect.height() * 0.56f,
+                    VelvetColorMath.withAlpha(0xFFFFFFFF, outGlossAlpha),
+                    0x00FFFFFF,
                     Shader.TileMode.CLAMP
             );
             cachedFabGradient = new LinearGradient(
                     fabRect.left, fabRect.top,
                     fabRect.right, fabRect.bottom,
                     palette.accent,
-                    palette.outBubble2,
+                    fabSecond,
                     Shader.TileMode.CLAMP
             );
         }
@@ -493,11 +518,16 @@ public class VelvetPreviewView extends View {
             );
         }
 
-        // 5. Vibrant Velvet gradient outgoing bubble with crisp top highlight
+        // 5. True Liquid Glass outgoing bubble with crisp top caustic sheen & luminous rim
         float outBubbleRad = Math.min(outBubbleRect.height() / 2f, bubbleRad);
         outBubblePaint.setShader(cachedOutGradient);
         canvas.drawRoundRect(outBubbleRect, outBubbleRad, outBubbleRad, outBubblePaint);
         if (glassActive) {
+            // Smooth top inner caustic glass sheen inside outgoing bubble (no hard cutoff seam)
+            glassFillPaint.setShader(cachedOutGlossGradient);
+            canvas.drawRoundRect(outBubbleRect, outBubbleRad, outBubbleRad, glassFillPaint);
+            glassFillPaint.setShader(null);
+
             rimPaint.setShader(cachedOutBubbleRim);
             canvas.drawRoundRect(outBubbleRect, outBubbleRad, outBubbleRad, rimPaint);
             rimPaint.setShader(null);

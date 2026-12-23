@@ -661,7 +661,9 @@ public class MessageDrawable extends Drawable {
         }
 
         // VelvetGram start
-        if (velvetLiquidBubble && !isOut && gradientShader == null) {
+        if (velvetLiquidBubble && isOut) {
+            org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassOutBubbleFill(canvas, path, bounds, isSelected, alpha);
+        } else if (velvetLiquidBubble && !isOut && gradientShader == null) {
             int savedColor = p.getColor();
             boolean isDark = Theme.isCurrentThemeDark();
             boolean amoled = isDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;
@@ -682,7 +684,7 @@ public class MessageDrawable extends Drawable {
             canvas.drawPath(path, p);
         }
         // VelvetGram end
-        if (gradientShader != null && isSelected && paintToUse == null) {
+        if (!velvetLiquidBubble && gradientShader != null && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));
             canvas.drawPath(path, selectedPaint);

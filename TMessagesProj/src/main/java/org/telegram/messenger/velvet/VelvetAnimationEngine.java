@@ -8,6 +8,7 @@ import androidx.dynamicanimation.animation.DynamicAnimation;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 
 /**
@@ -19,7 +20,7 @@ import org.telegram.messenger.R;
  */
 public final class VelvetAnimationEngine {
 
-    private static final long TYPING_PULSE_MIN_INTERVAL_MS = 90L;
+    private static final long TYPING_PULSE_MIN_INTERVAL_MS = 130L;
     private static final int SLOT_SCALE_X = 0;
     private static final int SLOT_SCALE_Y = 1;
     private static final int SLOT_TRANSLATION_Y = 2;
@@ -102,7 +103,9 @@ public final class VelvetAnimationEngine {
     }
 
     /**
-     * Rate-limited elastic pulse while typing in the chat composer.
+     * Silky Liquid Glass typing feedback: triggers a luminous specular rim shimmer gliding across
+     * the floating composer island (keeping typed text razor-sharp with zero scale jitter!) plus
+     * a delicate elastic micro-lift & breathing spring on the Send button.
      */
     public static void animateTypingPulse(View composerContainer, View sendButton) {
         if (!isEnabled() || !VelvetConfig.typingSpringAnimation) {
@@ -116,25 +119,27 @@ public final class VelvetAnimationEngine {
 
         int style = VelvetConfig.animationStyle;
         float stiffness = getStiffness(style);
-        float damping = getDampingRatio(style);
+        float damping = Math.min(0.88f, getDampingRatio(style) + 0.12f);
 
+        // 1. Trigger Liquid Glass specular light wave along the composer pill rim (no text distortion)
         if (composerContainer != null) {
-            float targetImpulse = getTypingPulseScale(style);
-            cancelSpring(composerContainer, SLOT_SCALE_X);
-            cancelSpring(composerContainer, SLOT_SCALE_Y);
-            composerContainer.setScaleX(targetImpulse);
-            composerContainer.setScaleY(targetImpulse);
-            springTo(composerContainer, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness, damping);
-            springTo(composerContainer, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness, damping);
+            VelvetGlassHelper.triggerComposerTypingGlow();
+            composerContainer.postInvalidateOnAnimation();
         }
+
+        // 2. Smooth, well-damped micro-breathing spring on the Send button
         if (sendButton != null && sendButton.getVisibility() == View.VISIBLE && sendButton.getAlpha() > 0.1f) {
-            float btnImpulse = 1.0f + (getTypingPulseScale(style) - 1.0f) * 3.5f;
+            float btnImpulse = 1.0f + (getTypingPulseScale(style) - 1.0f) * 2.2f;
+            float liftPx = -AndroidUtilities.dpf2((getTypingPulseScale(style) - 1.0f) * 95f);
             cancelSpring(sendButton, SLOT_SCALE_X);
             cancelSpring(sendButton, SLOT_SCALE_Y);
+            cancelSpring(sendButton, SLOT_TRANSLATION_Y);
             sendButton.setScaleX(btnImpulse);
             sendButton.setScaleY(btnImpulse);
-            springTo(sendButton, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness * 1.1f, damping);
-            springTo(sendButton, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness * 1.1f, damping);
+            sendButton.setTranslationY(liftPx);
+            springTo(sendButton, SLOT_SCALE_X, DynamicAnimation.SCALE_X, 1.0f, stiffness * 1.15f, damping);
+            springTo(sendButton, SLOT_SCALE_Y, DynamicAnimation.SCALE_Y, 1.0f, stiffness * 1.15f, damping);
+            springTo(sendButton, SLOT_TRANSLATION_Y, DynamicAnimation.TRANSLATION_Y, 0.0f, stiffness * 1.15f, damping);
         }
     }
 

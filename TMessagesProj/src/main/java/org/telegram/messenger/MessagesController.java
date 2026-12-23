@@ -773,9 +773,11 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean isPremiumUser(TLRPC.User currentUser) {
         // VelvetGram start
-        if (currentUser != null && currentUser.self && !isSupportUser(currentUser)
+        if (currentUser != null && !isSupportUser(currentUser)
+                && (currentUser.self || currentUser.id == getUserConfig().getClientUserId())
                 && org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled
-                && org.telegram.messenger.velvet.VelvetConfig.localPremiumBadge) {
+                && (org.telegram.messenger.velvet.VelvetConfig.localPremiumBadge
+                    || org.telegram.messenger.velvet.VelvetConfig.getLocalEmojiStatusDocumentId(currentUser.id) != 0L)) {
             return true;
         }
         // VelvetGram end
@@ -2014,6 +2016,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (d.id == 0) {
                     continue;
                 }
+                // VelvetGram start
+                org.telegram.messenger.velvet.VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(d);
+                // VelvetGram end
                 if (DialogObject.isEncryptedDialog(d.id) && enc_chats_dict != null) {
                     if (enc_chats_dict.get(DialogObject.getEncryptedChatId(d.id)) == null) {
                         continue;
@@ -2470,6 +2475,41 @@ public class MessagesController extends BaseController implements NotificationCe
             TLRPC.User user = getUserConfig().getCurrentUser();
             if (user != null) {
                 user.emoji_status = new_emoji_status;
+                // VelvetGram start
+                if (new_emoji_status != null && !(new_emoji_status instanceof TLRPC.TL_emojiStatusEmpty)) {
+                    user.flags |= org.telegram.tgnet.TLObject.FLAG_30;
+                } else {
+                    user.flags &= ~org.telegram.tgnet.TLObject.FLAG_30;
+                }
+                TLRPC.User cachedSelf = users.get(user.id);
+                if (cachedSelf != null && cachedSelf != user) {
+                    cachedSelf.emoji_status = new_emoji_status;
+                    if (new_emoji_status != null && !(new_emoji_status instanceof TLRPC.TL_emojiStatusEmpty)) {
+                        cachedSelf.flags |= org.telegram.tgnet.TLObject.FLAG_30;
+                    } else {
+                        cachedSelf.flags &= ~org.telegram.tgnet.TLObject.FLAG_30;
+                    }
+                }
+                if (org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled && !getUserConfig().isRealPremium()) {
+                    long docId = DialogObject.getEmojiStatusDocumentId(new_emoji_status);
+                    int untilSec = DialogObject.getEmojiStatusUntil(new_emoji_status);
+                    if (docId != 0L) {
+                        org.telegram.messenger.velvet.VelvetConfig.saveLocalEmojiStatus(user.id, docId, untilSec);
+                    } else {
+                        org.telegram.messenger.velvet.VelvetConfig.clearLocalEmojiStatus(user.id);
+                    }
+                    getUserConfig().saveConfig(true);
+                    getMessagesController().updateEmojiStatusUntilUpdate(dialogId, new_emoji_status);
+                    getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
+                    getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_EMOJI_STATUS);
+                    getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
+                    endSelfEdit();
+                    if (onDone != null) {
+                        onDone.run();
+                    }
+                    return;
+                }
+                // VelvetGram end
                 getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
             }
         } else {
@@ -4822,6 +4862,13 @@ public class MessagesController extends BaseController implements NotificationCe
         if (user == null) {
             return false;
         }
+        // VelvetGram start
+        if (user.id != 0 && (user.self || user.id == getUserConfig().getClientUserId())) {
+            org.telegram.messenger.velvet.VelvetConfig.applyLocalEmojiStatusIfNeeded(
+                    user, user.premium, getConnectionsManager().getCurrentTime()
+            );
+        }
+        // VelvetGram end
         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
         TLRPC.User oldUser = users.get(user.id);
         if (oldUser == user && !force) {
@@ -11116,6 +11163,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (d.id == 0) {
                     continue;
                 }
+                // VelvetGram start
+                org.telegram.messenger.velvet.VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(d);
+                // VelvetGram end
                 if (d.last_message_date == 0) {
                     ArrayList<MessageObject> messages = new_dialogMessage.get(d.id);
                     if (messages != null) {
@@ -11663,6 +11713,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (d.id == 0) {
                     continue;
                 }
+                // VelvetGram start
+                org.telegram.messenger.velvet.VelvetGhostEngine.reconcileDialogUnreadWithGhostLocalRead(d);
+                // VelvetGram end
                 if (DialogObject.isEncryptedDialog(d.id) && enc_chats_dict != null) {
                     if (enc_chats_dict.get(DialogObject.getEncryptedChatId(d.id)) == null) {
                         continue;
@@ -12880,10 +12933,10 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
         // VelvetGram start
-        if (org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockMessageReadLocally()
-                && !org.telegram.messenger.velvet.VelvetGhostEngine.isReadTemporarilyAllowed(dialogId, System.currentTimeMillis())) {
-            return;
-        }
+        // When Ghost Mode blocks message reads, still clear local unread counters/badges & notifications
+        // while suppressing ALL server ReadTasks and secret-chat self-destruct timers.
+        final boolean velvetGhostLocalOnly = org.telegram.messenger.velvet.VelvetGhostEngine.shouldBlockMessageReadLocally()
+                && !org.telegram.messenger.velvet.VelvetGhostEngine.isReadTemporarilyAllowed(dialogId, System.currentTimeMillis());
         // VelvetGram end
         boolean createReadTask;
 
@@ -12987,12 +13040,25 @@ public class MessagesController extends BaseController implements NotificationCe
                     getNotificationsController().processDialogsUpdateRead(dialogsToUpdate);
                 }));
 
-                if (chat != null && chat.ttl > 0) {
+                if (!velvetGhostLocalOnly && chat != null && chat.ttl > 0) {
                     int serverTime = Math.max(getConnectionsManager().getCurrentTime(), maxDate);
                     getMessagesStorage().createTaskForSecretChat(chat.id, maxDate, serverTime, 0, null);
                 }
             }
         }
+
+        // VelvetGram start
+        if (velvetGhostLocalOnly) {
+            if (DialogObject.isEncryptedDialog(dialogId)) {
+                if (maxDate > 0) {
+                    org.telegram.messenger.velvet.VelvetGhostEngine.recordGhostLocalReadSecret(dialogId, maxDate);
+                }
+            } else if (maxPositiveId > 0 && maxPositiveId != Integer.MAX_VALUE) {
+                org.telegram.messenger.velvet.VelvetGhostEngine.recordGhostLocalRead(dialogId, maxPositiveId);
+            }
+            createReadTask = false;
+        }
+        // VelvetGram end
 
         final long monoForumPeerId;
         if (threadId != 0 && isMonoForum(dialogId)) {
@@ -18247,17 +18313,31 @@ public class MessagesController extends BaseController implements NotificationCe
                         TL_update.TL_updateUserEmojiStatus update = (TL_update.TL_updateUserEmojiStatus) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);
 
+                        // VelvetGram start
+                        final boolean velvetKeepLocalStatus = update.user_id == getUserConfig().getClientUserId()
+                                && org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled
+                                && !getUserConfig().isRealPremium()
+                                && org.telegram.messenger.velvet.VelvetConfig.getLocalEmojiStatusDocumentId(update.user_id) != 0L;
+                        // VelvetGram end
                         if (currentUser != null) {
                             currentUser.id = update.user_id;
-                            currentUser.emoji_status = update.emoji_status;
+                            if (velvetKeepLocalStatus) {
+                                org.telegram.messenger.velvet.VelvetConfig.applyLocalEmojiStatusIfNeeded(
+                                        currentUser, false, getConnectionsManager().getCurrentTime()
+                                );
+                            } else {
+                                currentUser.emoji_status = update.emoji_status;
+                            }
                             if (UserObject.isUserSelf(currentUser)) {
                                 getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, currentUser);
                             }
                         }
-                        TLRPC.User toDbUser = new TLRPC.TL_user();
-                        toDbUser.id = update.user_id;
-                        toDbUser.emoji_status = update.emoji_status;
-                        dbUsers.add(toDbUser);
+                        if (!velvetKeepLocalStatus) {
+                            TLRPC.User toDbUser = new TLRPC.TL_user();
+                            toDbUser.id = update.user_id;
+                            toDbUser.emoji_status = update.emoji_status;
+                            dbUsers.add(toDbUser);
+                        }
                     } else if (baseUpdate instanceof TL_update.TL_updateUserName) {
                         TL_update.TL_updateUserName update = (TL_update.TL_updateUserName) baseUpdate;
                         TLRPC.User currentUser = getUser(update.user_id);

@@ -1308,7 +1308,16 @@ public class Bulletin {
                 if (hasSavedAlpha) {
                     canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), alpha, Canvas.ALL_SAVE_FLAG);
                 }
-                background.draw(canvas);
+                // VelvetGram start
+                if (glassBackground == null && !hasCustomBackground
+                        && org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                    org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassPopupCard(
+                            canvas, background.getBounds(), null, dp(pillStyle ? 24 : 16), 1f, backgroundColor
+                    );
+                } else {
+                    background.draw(canvas);
+                }
+                // VelvetGram end
                 super.dispatchDraw(canvas);
                 if (clip) {
                     if (clipPaint == null) {
@@ -1336,7 +1345,16 @@ public class Bulletin {
                 canvas.restore();
                 invalidate();
             } else {
-                background.draw(canvas);
+                // VelvetGram start
+                if (glassBackground == null && !hasCustomBackground
+                        && org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                    org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassPopupCard(
+                            canvas, background.getBounds(), null, dp(pillStyle ? 24 : 16), 1f, backgroundColor
+                    );
+                } else {
+                    background.draw(canvas);
+                }
+                // VelvetGram end
                 super.dispatchDraw(canvas);
             }
         }

@@ -262,6 +262,14 @@ public class UserConfig extends BaseController {
     public void setCurrentUser(TLRPC.User user) {
         synchronized (sync) {
             TLRPC.User oldUser = currentUser;
+            // VelvetGram start
+            if (user != null) {
+                org.telegram.messenger.velvet.VelvetConfig.loadConfig();
+                org.telegram.messenger.velvet.VelvetConfig.applyLocalEmojiStatusIfNeeded(
+                        user, user.premium, (int) (System.currentTimeMillis() / 1000L)
+                );
+            }
+            // VelvetGram end
             currentUser = user;
             clientUserId = user.id;
             checkPremiumSelf(oldUser, user);
@@ -373,6 +381,12 @@ public class UserConfig extends BaseController {
                 }
             }
             if (currentUser != null) {
+                // VelvetGram start
+                org.telegram.messenger.velvet.VelvetConfig.loadConfig();
+                org.telegram.messenger.velvet.VelvetConfig.applyLocalEmojiStatusIfNeeded(
+                        currentUser, currentUser.premium, (int) (System.currentTimeMillis() / 1000L)
+                );
+                // VelvetGram end
                 checkPremiumSelf(null, currentUser);
                 clientUserId = currentUser.id;
             }

@@ -2062,6 +2062,22 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                     }
                 });
             }
+            // VelvetGram start
+            final boolean velvetLocalOnlyColor = org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled
+                    && !getUserConfig().isRealPremium();
+            if (velvetLocalOnlyColor && me != null) {
+                boolean hasName = me.color != null && ((me.color.flags & 1) != 0 || (me.color.flags & 2) != 0);
+                int nameColorId = hasName && (me.color.flags & 1) != 0 ? me.color.color : -1;
+                long nameBgEmoji = hasName && (me.color.flags & 2) != 0 ? me.color.background_emoji_id : 0L;
+                boolean hasProf = me.profile_color != null && ((me.profile_color.flags & 1) != 0 || (me.profile_color.flags & 2) != 0);
+                int profColorId = hasProf && (me.profile_color.flags & 1) != 0 ? me.profile_color.color : -1;
+                long profBgEmoji = hasProf && (me.profile_color.flags & 2) != 0 ? me.profile_color.background_emoji_id : 0L;
+                org.telegram.messenger.velvet.VelvetConfig.saveLocalPeerColors(
+                        me.id, hasName, nameColorId, nameBgEmoji, hasProf, profColorId, profBgEmoji
+                );
+                colorRequests.clear();
+            }
+            // VelvetGram end
             for (TL_account.updateColor req : colorRequests) {
                 sendColorRequest(req);
             }
@@ -2076,6 +2092,11 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
     /** An own change: answers that race it do not bring the user back as it was, see MessagesController.beginSelfEdit. */
     private void sendColorRequest(TL_account.updateColor req) {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.localPremiumEnabled && !getUserConfig().isRealPremium()) {
+            return;
+        }
+        // VelvetGram end
         final MessagesController controller = getMessagesController();
         controller.beginSelfEdit();
         getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(controller::endSelfEdit));
