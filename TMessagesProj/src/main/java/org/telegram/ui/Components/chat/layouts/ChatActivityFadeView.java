@@ -129,10 +129,19 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         final int middle = ColorUtils.setAlphaComponent(overlayColor, Color.alpha(overlayColor) * 2 / 3);
         final int none = ColorUtils.setAlphaComponent(overlayColor, 0);
         if (top) {
-            return new LinearGradient(0, 0, 0, fadeZoneTop, new int[]{edge, middle, none}, new float[]{0, 0.82f, 1}, Shader.TileMode.CLAMP);
+            // VelvetGram start
+            // Smooth calibrated progressive top safe-zone vignette scrim so scrolling messages/timestamps never collide with status bar clock
+            return new LinearGradient(0, 0, 0, Math.max(1, fadeZoneTop),
+                    new int[]{edge, middle, none}, new float[]{0f, 0.62f, 1f}, Shader.TileMode.CLAMP);
+            // VelvetGram end
         }
         final int y = getMeasuredHeight() - fadeZoneBottom;
-        return new LinearGradient(0, y, 0, getMeasuredHeight(), new int[]{none, middle, edge}, new float[]{0, 0.18f, 1}, Shader.TileMode.CLAMP);
+        // VelvetGram start
+        final int botEdge = ColorUtils.setAlphaComponent(overlayColor, Math.round(Color.alpha(overlayColor) * 0.48f));
+        final int botMid = ColorUtils.setAlphaComponent(overlayColor, Math.round(Color.alpha(overlayColor) * 0.24f));
+        return new LinearGradient(0, y, 0, Math.max(y + 1, getMeasuredHeight()),
+                new int[]{none, botMid, botEdge}, new float[]{0f, 0.28f, 1f}, Shader.TileMode.CLAMP);
+        // VelvetGram end
     }
 
     private void drawOverlay(Canvas canvas) {

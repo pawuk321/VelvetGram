@@ -418,12 +418,29 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         bounce.setPressed(pressed);
     }
 
+    // VelvetGram start
+    private final android.graphics.Paint velvetGhostDotPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Paint velvetGhostRingPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    // VelvetGram end
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
         canvas.save();
         final float s = bounce.getScale(.02f);
         canvas.scale(s, s, getPivotX(), getHeight() - ActionBar.getCurrentActionBarHeight() / 2f);
         super.dispatchDraw(canvas);
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled
+                && avatarImageView != null && avatarImageView.getVisibility() == VISIBLE) {
+            float dotR = dpf2(4.2f);
+            float cx = avatarImageView.getX() + avatarImageView.getWidth() - dp(3);
+            float cy = avatarImageView.getY() + avatarImageView.getHeight() - dp(3);
+            velvetGhostRingPaint.setColor(Theme.isCurrentThemeDark() ? 0xFF0A0B10 : 0xFFFFFFFF);
+            canvas.drawCircle(cx, cy, dotR + dpf2(1.4f), velvetGhostRingPaint);
+            velvetGhostDotPaint.setColor(getThemedColor(Theme.key_chats_actionBackground));
+            canvas.drawCircle(cx, cy, dotR, velvetGhostDotPaint);
+        }
+        // VelvetGram end
         canvas.restore();
     }
 

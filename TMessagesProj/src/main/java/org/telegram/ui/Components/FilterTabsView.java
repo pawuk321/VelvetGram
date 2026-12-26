@@ -465,6 +465,12 @@ public class FilterTabsView extends FrameLayout {
                 } else {
                     counterPaint.setColor(textPaint.getColor());
                 }
+                // VelvetGram start
+                if (org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                        || org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                    textCounterPaint.setColor(org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(counterPaint.getColor()));
+                }
+                // VelvetGram end
 
                 float x;
                 float titleWidth = currentTab.titleWidth;
@@ -1647,9 +1653,34 @@ public class FilterTabsView extends FrameLayout {
             final float add = additionalTabWidth / 2f;
 
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
-            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
-            selectorDrawable.draw(canvas);
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                boolean isDark = Theme.isCurrentThemeDark();
+                int accent = Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+                int lensFill = isDark
+                        ? org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                                org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFFFFFFF, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.22f),
+                                38)
+                        : org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                                org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFFFFFFF, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.14f),
+                                176);
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                        canvas,
+                        indicatorX - dp(TAB_INTERNAL_PADDING) - add,
+                        y,
+                        indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add,
+                        y + dp(28),
+                        dp(14),
+                        lensFill,
+                        isDark,
+                        0.92f
+                );
+            } else {
+                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
+                selectorDrawable.setAlpha(31);
+                selectorDrawable.draw(canvas);
+            }
+            // VelvetGram end
             canvas.restore();
         }
     }

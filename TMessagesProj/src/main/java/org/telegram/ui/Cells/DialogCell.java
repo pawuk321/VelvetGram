@@ -1089,7 +1089,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private int getCollapsedHeight() {
-        int height = dp(useForceThreeLines || SharedConfig.useThreeLinesLayout ? heightThreeLines : heightDefault);
+        // VelvetGram start
+        int baseDp = (useForceThreeLines || SharedConfig.useThreeLinesLayout) ? heightThreeLines : heightDefault;
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && !isTopic) {
+            baseDp = Math.max(baseDp, 78);
+        }
+        int height = dp(baseDp);
+        // VelvetGram end
         if (useSeparator || true) {
             height += 1;
         }
@@ -4125,9 +4131,36 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             Theme.dialogs_pinnedPaint.setAlpha((int) (Theme.dialogs_pinnedPaint.getAlpha() * (1f - rightFragmentOpenedProgress)));
             // canvas.drawRect(-xOffset, 0, getMeasuredWidth(), getMeasuredHeight() - translateY, Theme.dialogs_pinnedPaint);
         } else if (getIsPinned() || drawPinBackground) {
-            Theme.dialogs_pinnedPaint.setColor(Theme.getColor(Theme.key_chats_pinnedOverlay, resourcesProvider));
-            Theme.dialogs_pinnedPaint.setAlpha((int) (Theme.dialogs_pinnedPaint.getAlpha() * (1f - rightFragmentOpenedProgress)));
-            //canvas.drawRect(-xOffset, 0, getMeasuredWidth(), getMeasuredHeight() - translateY, Theme.dialogs_pinnedPaint);
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && rightFragmentOpenedProgress < 0.99f) {
+                boolean isDark = Theme.isCurrentThemeDark();
+                boolean amoled = isDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;
+                int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                        ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                        : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+                float vis = 1f - rightFragmentOpenedProgress;
+                int cardBase = amoled ? 0xFF13151D : (isDark ? 0xFF1A1D28 : 0xFFFFFFFF);
+                int cardFill = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                        org.telegram.messenger.velvet.VelvetColorMath.blend(cardBase, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.04f),
+                        Math.round((isDark ? (amoled ? 186 : 168) : 206) * vis));
+                float insetX = dp(10);
+                float insetY = dp(3);
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                        canvas,
+                        insetX,
+                        insetY,
+                        getMeasuredWidth() - insetX,
+                        getMeasuredHeight() - translateY - insetY,
+                        dp(18),
+                        cardFill,
+                        isDark,
+                        0.72f * vis
+                );
+            } else {
+                Theme.dialogs_pinnedPaint.setColor(Theme.getColor(Theme.key_chats_pinnedOverlay, resourcesProvider));
+                Theme.dialogs_pinnedPaint.setAlpha((int) (Theme.dialogs_pinnedPaint.getAlpha() * (1f - rightFragmentOpenedProgress)));
+            }
+            // VelvetGram end
         }
         canvas.restore();
 
@@ -4918,7 +4951,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        // VelvetGram start
+        if (useSeparator && (!org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() || fullSeparator)) {
+        // VelvetGram end
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
@@ -5435,7 +5470,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         canvas.drawPath(counterPath, counterPaintOutline);
                     }
                 } else {
-                    canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
+                    // VelvetGram start
+                    if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && !drawCounterMuted) {
+                        int badgeColor = paint.getColor();
+                        Theme.dialogs_countTextPaint2.setColor(org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(badgeColor));
+                        Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                                canvas, rect.left, rect.top, rect.right, rect.bottom,
+                                dp(11.5f), badgeColor, Theme.isCurrentThemeDark(), 0.72f);
+                    } else {
+                        canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
+                    }
+                    // VelvetGram end
                     if (outline) {
                         canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
                     }
@@ -5487,7 +5533,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         canvas.drawPath(counterPath, counterPaintOutline);
                     }
                 } else {
-                    canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
+                    // VelvetGram start
+                    if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && !drawCounterMuted) {
+                        int badgeColor = paint.getColor();
+                        Theme.dialogs_countTextPaint2.setColor(org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(badgeColor));
+                        Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                                canvas, rect.left, rect.top, rect.right, rect.bottom,
+                                dp(11.5f), badgeColor, Theme.isCurrentThemeDark(), 0.72f);
+                    } else {
+                        canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), paint);
+                    }
+                    // VelvetGram end
                     if (outline) {
                         canvas.drawRoundRect(rect, dp(11.5f), dp(11.5f), counterPaintOutline);
                     }

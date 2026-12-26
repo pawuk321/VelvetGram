@@ -3,24 +3,26 @@ package org.telegram.messenger.velvet;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.Build;
 import android.os.SystemClock;
 
 import org.telegram.ui.ActionBar.Theme;
 
 /**
  * Zero-allocation-per-frame iPhone / iOS 26 Liquid Glass surface renderer for VelvetGram.
- * Renders translucent frosted bodies, whisper-clean top specular highlights, razor-sharp 1dp
- * top-lit hairline rims, chat bubble glass accents, floating date pill rims, ambient nebula
- * backdrops, and custom iOS/VisionOS pill switches using fixed local-space shaders drawn under
- * {@code canvas.translate(...)}. Never mutates {@code Shader.setLocalMatrix(...)} per draw call.
+ * Renders translucent frosted bodies, crisp micro-rim specular light catches, dynamic-height
+ * 3-stop Fresnel hairline rims, chat bubble glass accents, floating pill lenses, and iOS 26
+ * pill switches using fixed local-space shaders drawn under {@code canvas.translate(...)}.
+ * Never allocates Paint/Shader/Path/RectF per frame and never mutates Shader.setLocalMatrix.
  */
 public final class VelvetGlassHelper {
 
@@ -32,9 +34,13 @@ public final class VelvetGlassHelper {
     private static final Paint switchThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint switchShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint switchThumbRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final Paint orbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint popupShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint outBubbleFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint typingGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint microMeshPaint = new Paint();
+
+    private static BitmapShader cachedMicroMeshShader;
+    private static int cachedMicroMeshTilePx;
 
     private static final Path tempPath = new Path();
     private static final RectF localRect = new RectF();
@@ -57,9 +63,8 @@ public final class VelvetGlassHelper {
     private static float cachedBubbleBottomSheenHeight;
 
     private static LinearGradient cachedTypingGlowShader;
-    private static int cachedTypingGlowColor;
-    private static float cachedTypingGlowWidth;
-    private static float cachedTypingGlowPhase;
+    private static int cachedTypingGlowBaseColor;
+    private static float cachedTypingGlowBandWidth;
 
     private static LinearGradient cachedCardSheenShader;
     private static int cachedCardSheenTopColor;
@@ -67,6 +72,7 @@ public final class VelvetGlassHelper {
 
     private static LinearGradient cachedCardRimShader;
     private static int cachedCardRimTopColor;
+    private static int cachedCardRimMidColor;
     private static int cachedCardRimBottomColor;
     private static float cachedCardRimHeight;
 
@@ -81,6 +87,7 @@ public final class VelvetGlassHelper {
 
     private static LinearGradient cachedBubbleRimShader;
     private static int cachedBubbleRimTopColor;
+    private static int cachedBubbleRimMidColor;
     private static int cachedBubbleRimBottomColor;
     private static float cachedBubbleRimHeight;
 
@@ -93,13 +100,8 @@ public final class VelvetGlassHelper {
     private static int cachedSwitchOnColor2;
     private static float cachedSwitchOnWidth;
 
-    private static RadialGradient cachedOrb1Shader;
-    private static RadialGradient cachedOrb2Shader;
-    private static int cachedOrbW;
-    private static int cachedOrbH;
-    private static int cachedOrbAccent;
-    private static boolean cachedOrbDark;
-    private static boolean cachedOrbAmoled;
+    private static int cachedPopupShadowColor;
+    private static float cachedPopupShadowRadius;
 
     static {
         rimPaint.setStyle(Paint.Style.STROKE);
@@ -122,15 +124,22 @@ public final class VelvetGlassHelper {
         return cachedCardSheenShader;
     }
 
-    private static LinearGradient getCardRimShader(int topColor, int bottomColor, float heightPx) {
+    private static LinearGradient getCardRimShader(int topColor, int midColor, int bottomColor, float heightPx) {
         if (cachedCardRimShader == null
                 || cachedCardRimTopColor != topColor
+                || cachedCardRimMidColor != midColor
                 || cachedCardRimBottomColor != bottomColor
-                || Math.abs(cachedCardRimHeight - heightPx) > 0.5f) {
+                || Math.abs(cachedCardRimHeight - heightPx) > 1f) {
             cachedCardRimTopColor = topColor;
+            cachedCardRimMidColor = midColor;
             cachedCardRimBottomColor = bottomColor;
             cachedCardRimHeight = heightPx;
-            cachedCardRimShader = new LinearGradient(0f, 0f, 0f, heightPx, topColor, bottomColor, Shader.TileMode.CLAMP);
+            cachedCardRimShader = new LinearGradient(
+                    0f, 0f, 0f, heightPx,
+                    new int[] { topColor, midColor, bottomColor },
+                    new float[] { 0f, 0.52f, 1f },
+                    Shader.TileMode.CLAMP
+            );
         }
         return cachedCardRimShader;
     }
@@ -162,9 +171,11 @@ public final class VelvetGlassHelper {
     private static LinearGradient getBubbleRimShader(int topColor, int midColor, int bottomColor, float heightPx) {
         if (cachedBubbleRimShader == null
                 || cachedBubbleRimTopColor != topColor
+                || cachedBubbleRimMidColor != midColor
                 || cachedBubbleRimBottomColor != bottomColor
                 || Math.abs(cachedBubbleRimHeight - heightPx) > 1f) {
             cachedBubbleRimTopColor = topColor;
+            cachedBubbleRimMidColor = midColor;
             cachedBubbleRimBottomColor = bottomColor;
             cachedBubbleRimHeight = heightPx;
             cachedBubbleRimShader = new LinearGradient(
@@ -274,37 +285,37 @@ public final class VelvetGlassHelper {
 
         float w = bounds.width();
         float h = bounds.height();
-        int peakAlpha = Math.round((isDark ? 136 : 102) * strength);
-        int edgeAlpha = Math.round((isDark ? 26 : 20) * strength);
-        int peakColor = VelvetColorMath.withAlpha(shimmerBase, peakAlpha);
-        int edgeColor = VelvetColorMath.withAlpha(shimmerBase, edgeAlpha);
+        int paintAlpha = Math.max(0, Math.min(255, Math.round((isDark ? 140 : 104) * strength)));
+        float bandHalf = Math.max(dp(24), w * 0.28f);
+        float bandWidth = bandHalf * 2f;
 
-        float center = computeTypingGlowPhase(now);
-        float quantizedPhase = Math.round(center * 24f) / 24f;
+        // Zero-allocation per frame: shader is cached solely by base color & band width,
+        // and translated smoothly via canvas.translate(...) + path/rect offset!
         if (cachedTypingGlowShader == null
-                || cachedTypingGlowColor != peakColor
-                || Math.abs(cachedTypingGlowWidth - w) > 4f
-                || Math.abs(cachedTypingGlowPhase - quantizedPhase) > 0.01f) {
-            cachedTypingGlowColor = peakColor;
-            cachedTypingGlowWidth = w;
-            cachedTypingGlowPhase = quantizedPhase;
-            float leftStop = Math.max(0f, quantizedPhase - 0.26f);
-            float rightStop = Math.min(1f, quantizedPhase + 0.26f);
+                || cachedTypingGlowBaseColor != shimmerBase
+                || Math.abs(cachedTypingGlowBandWidth - bandWidth) > 4f) {
+            cachedTypingGlowBaseColor = shimmerBase;
+            cachedTypingGlowBandWidth = bandWidth;
+            int peakUnit = VelvetColorMath.withAlpha(shimmerBase, 255);
+            int edgeUnit = VelvetColorMath.withAlpha(shimmerBase, 46);
             cachedTypingGlowShader = new LinearGradient(
-                    0f, 0f, w, 0f,
-                    new int[] { edgeColor, peakColor, edgeColor },
-                    new float[] { leftStop, quantizedPhase, rightStop },
+                    -bandHalf, 0f, bandHalf, 0f,
+                    new int[] { edgeUnit, peakUnit, edgeUnit },
+                    new float[] { 0f, 0.5f, 1f },
                     Shader.TileMode.CLAMP
             );
         }
 
+        float centerPx = computeTypingGlowPhase(now) * w;
         float strokeW = Math.max(1.2f, dpf2(1.45f));
         float inset = strokeW * 0.5f;
+
         canvas.save();
-        canvas.translate(bounds.left, bounds.top);
-        tempRimRect.set(inset, inset, w - inset, h - inset);
+        canvas.translate(bounds.left + centerPx, bounds.top);
+        tempRimRect.set(inset - centerPx, inset, w - inset - centerPx, h - inset);
         typingGlowPaint.setStrokeWidth(strokeW);
         typingGlowPaint.setShader(cachedTypingGlowShader);
+        typingGlowPaint.setAlpha(paintAlpha);
         if (radii != null && radii.length == 8) {
             tempPath.rewind();
             for (int i = 0; i < 8; i++) {
@@ -318,6 +329,7 @@ public final class VelvetGlassHelper {
             canvas.drawRoundRect(tempRimRect, r, r, typingGlowPaint);
         }
         typingGlowPaint.setShader(null);
+        typingGlowPaint.setAlpha(255);
         canvas.restore();
         return true;
     }
@@ -336,81 +348,45 @@ public final class VelvetGlassHelper {
     }
 
     /**
-     * Draws an obsidian ambient nebula canvas (subtle violet & indigo glowing orbs behind glass cards).
-     * Used by VelvetGram's Design, Ghost Mode, and Features control centers.
+     * Returns the clean Plane 0 canvas background color (pure #000000 AMOLED, Obsidian Graphite,
+     * or Cool Alabaster) — strictly zero painted blobs or nebula artifacts.
      */
-    public static void drawAmbientNebulaBackground(Canvas canvas, int width, int height, int accent, boolean isDark, boolean amoled) {
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-        int baseBg;
+    public static int resolveCanvasBackgroundColor(boolean isDark, boolean amoled) {
         if (amoled) {
-            baseBg = VelvetColorMath.COLOR_AMOLED_BG;
-        } else if (isDark) {
-            baseBg = 0xFF0A0A0F;
-        } else {
-            baseBg = 0xFFF3F4FA;
+            return VelvetColorMath.COLOR_AMOLED_BG;
         }
-        canvas.drawColor(baseBg);
-
-        if (!VelvetConfig.frostedBlurEnabled) {
-            return;
-        }
-        float intensity = VelvetRadiusHelper.getBlurIntensityFraction();
-        if (intensity <= 0.01f) {
-            return;
-        }
-
-        int resolvedAccent = VelvetColorMath.opaque(accent);
-        if (cachedOrb1Shader == null
-                || cachedOrb2Shader == null
-                || cachedOrbW != width
-                || cachedOrbH != height
-                || cachedOrbAccent != resolvedAccent
-                || cachedOrbDark != isDark
-                || cachedOrbAmoled != amoled) {
-            cachedOrbW = width;
-            cachedOrbH = height;
-            cachedOrbAccent = resolvedAccent;
-            cachedOrbDark = isDark;
-            cachedOrbAmoled = amoled;
-
-            boolean mono = VelvetColorMath.isMonochrome(resolvedAccent);
-            float r1 = Math.max(width, height) * 0.46f;
-            float cx1 = width * 0.86f;
-            float cy1 = height * 0.14f;
-            int orb1Alpha = isDark ? (amoled ? (mono ? 16 : 22) : 42) : 26;
-            cachedOrb1Shader = new RadialGradient(
-                    cx1, cy1, Math.max(1f, r1),
-                    VelvetColorMath.withAlpha(resolvedAccent, orb1Alpha),
-                    VelvetColorMath.withAlpha(resolvedAccent, 0),
-                    Shader.TileMode.CLAMP
-            );
-
-            int secondary = mono
-                    ? (isDark ? 0xFFCBD5E1 : 0xFF94A3B8)
-                    : VelvetColorMath.shiftGradientTone(resolvedAccent, false);
-            float r2 = Math.max(width, height) * 0.44f;
-            float cx2 = width * 0.14f;
-            float cy2 = height * 0.68f;
-            int orb2Alpha = isDark ? (amoled ? (mono ? 11 : 16) : 34) : 20;
-            cachedOrb2Shader = new RadialGradient(
-                    cx2, cy2, Math.max(1f, r2),
-                    VelvetColorMath.withAlpha(secondary, orb2Alpha),
-                    VelvetColorMath.withAlpha(secondary, 0),
-                    Shader.TileMode.CLAMP
-            );
-        }
-
-        orbPaint.setShader(cachedOrb1Shader);
-        canvas.drawRect(0f, 0f, width, height, orbPaint);
-        orbPaint.setShader(cachedOrb2Shader);
-        canvas.drawRect(0f, 0f, width, height, orbPaint);
-        orbPaint.setShader(null);
+        return isDark ? 0xFF07080D : 0xFFF2F4F8;
     }
 
     /**
-     * Draws a crisp iOS 26 / Stitch Liquid Glass rounded section card (used by {@code RecyclerListView.drawBackgroundRect}).
+     * Draws an ultra-subtle geometric micro-mesh (0x07FFFFFF — >99.5% pure OLED black) onto dark/AMOLED
+     * chat canvases so GPU AGSL refraction has crisp hairline geometry to bend optically without
+     * brightening the OLED screen. Zero per-frame allocations (uses a single cached tile BitmapShader).
+     */
+    public static void drawAmoledMicroMesh(Canvas canvas, int width, int height) {
+        if (width <= 0 || height <= 0 || !VelvetConfig.chatMicroMesh || !VelvetConfig.isLiquidGlassActive()) {
+            return;
+        }
+        int tilePx = Math.max(16, dp(24));
+        if (cachedMicroMeshShader == null || cachedMicroMeshTilePx != tilePx) {
+            cachedMicroMeshTilePx = tilePx;
+            Bitmap tile = Bitmap.createBitmap(tilePx, tilePx, Bitmap.Config.ARGB_8888);
+            Canvas tileCanvas = new Canvas(tile);
+            Paint p = new Paint();
+            p.setColor(0x07FFFFFF);
+            p.setStrokeWidth(1f);
+            tileCanvas.drawLine(0f, 0.5f, tilePx, 0.5f, p);
+            tileCanvas.drawLine(0.5f, 0f, 0.5f, tilePx, p);
+            cachedMicroMeshShader = new BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            microMeshPaint.setShader(cachedMicroMeshShader);
+        }
+        canvas.drawRect(0f, 0f, width, height, microMeshPaint);
+    }
+
+    /**
+     * Draws a crisp iOS 26 Liquid Glass rounded section card (used by {@code RecyclerListView.drawBackgroundRect}).
+     * Uses smoked translucent glass fill, a tight 9dp micro-rim top light catch (no washed-out fog),
+     * and a dynamic-height 3-stop Fresnel hairline border matching the exact card height.
      */
     public static void drawGlassSectionCard(
             Canvas canvas,
@@ -448,29 +424,31 @@ public final class VelvetGlassHelper {
             tempPath.addRoundRect(localRect, tempRadii, Path.Direction.CW);
         }
 
-        // 1. Crisp frosted obsidian / pearl glass body
+        // 1. Smoked obsidian / alabaster translucent glass body
         drawShape(canvas, localRect, topRadius, uniformRadii, sharp, fillPaint);
 
-        // 2. Whisper-thin top glass sheen (26dp tight highlight — crisp & crystal clear, never foggy)
+        // 2. Subtle 9dp micro-rim light catch (strictly tight specular edge, never a 26dp white fog band)
         int sheenTop = VelvetColorMath.computeGlassSpecularTop(isDark, intensity);
-        int sheenTopAlpha = Math.round(VelvetColorMath.alpha(sheenTop) * clampedAlpha);
-        float sheenHeight = Math.max(2f, dp(26));
+        int sheenTopAlpha = Math.round(VelvetColorMath.alpha(sheenTop) * 0.62f * clampedAlpha);
+        float sheenHeight = Math.max(2f, Math.min(dp(9), localRect.height() * 0.25f));
         if (sheenTopAlpha > 1 && localRect.height() > 2f) {
             sheenPaint.setShader(getCardSheenShader(VelvetColorMath.withAlpha(0xFFFFFFFF, sheenTopAlpha), sheenHeight));
             drawShape(canvas, localRect, topRadius, uniformRadii, sharp, sheenPaint);
         }
 
-        // 3. Razor-sharp top-lit glass rim border (0x48FFFFFF -> 0x0DFFFFFF falloff)
+        // 3. Razor-sharp dynamic-height 3-stop Fresnel rim (top highlight -> subtle mid -> faint bottom bounce)
         int rimColor = VelvetColorMath.computeGlassRimColor(accent, isDark, intensity);
         int rimTopAlpha = Math.round(VelvetColorMath.alpha(rimColor) * clampedAlpha);
-        int rimBottomAlpha = Math.max(8, Math.round(rimTopAlpha * 0.22f));
+        int rimMidAlpha = Math.max(5, Math.round(rimTopAlpha * 0.20f));
+        int rimBottomAlpha = Math.max(10, Math.round(rimTopAlpha * 0.36f));
         if (rimTopAlpha > 2) {
-            float strokeW = Math.max(1f, dpf2(1f));
+            float strokeW = Math.max(1f, dpf2(0.95f));
             rimPaint.setStrokeWidth(strokeW);
             rimPaint.setShader(getCardRimShader(
                     VelvetColorMath.withAlpha(rimColor, rimTopAlpha),
+                    VelvetColorMath.withAlpha(rimColor, rimMidAlpha),
                     VelvetColorMath.withAlpha(rimColor, rimBottomAlpha),
-                    Math.max(4f, dp(72))
+                    Math.max(4f, localRect.height())
             ));
 
             float inset = strokeW * 0.5f;
@@ -667,36 +645,46 @@ public final class VelvetGlassHelper {
         canvas.translate(l, t);
         localRect.set(0f, 0f, w, h);
 
-        // Soft ambient drop shadow behind floating glass popup
-        switchShadowPaint.setColor(VelvetColorMath.withAlpha(0xFF000000, Math.round((isDark ? 92 : 44) * clampedAlpha)));
-        tempRimRect.set(0f, dp(3f), w, h + dp(4f));
-        canvas.drawRoundRect(tempRimRect, rad, rad, switchShadowPaint);
+        // 1. Soft hardware-accelerated ambient elevation shadow (only inside caller's shadow paddings — never a hard solid rect)
+        if (paddings != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            int shadowColor = VelvetColorMath.withAlpha(0xFF000000, Math.round((isDark ? 112 : 48) * clampedAlpha));
+            float shadowRadius = dp(8f);
+            if (cachedPopupShadowColor != shadowColor || Math.abs(cachedPopupShadowRadius - shadowRadius) > 0.5f) {
+                cachedPopupShadowColor = shadowColor;
+                cachedPopupShadowRadius = shadowRadius;
+                popupShadowPaint.setColor(0x01000000);
+                popupShadowPaint.setShadowLayer(shadowRadius, 0f, dp(2.5f), shadowColor);
+            }
+            canvas.drawRoundRect(localRect, rad, rad, popupShadowPaint);
+        }
 
-        // 1. Translucent frosted glass fill
+        // 2. Translucent frosted glass fill
         fillPaint.setColor(VelvetColorMath.withAlpha(fillColor, fillAlpha));
         canvas.drawRoundRect(localRect, rad, rad, fillPaint);
 
-        // 2. Top inner glass sheen
+        // 3. Subtle 9dp top micro-rim light catch (crisp edge reflection, no fog band)
         int sheenTop = VelvetColorMath.computeGlassSpecularTop(isDark, intensity);
-        int sheenAlpha = Math.round(VelvetColorMath.alpha(sheenTop) * clampedAlpha);
-        float sheenH = Math.max(2f, Math.min(dp(26), h * 0.42f));
+        int sheenAlpha = Math.round(VelvetColorMath.alpha(sheenTop) * 0.60f * clampedAlpha);
+        float sheenH = Math.max(2f, Math.min(dp(9), h * 0.28f));
         if (sheenAlpha > 2) {
             sheenPaint.setShader(getCardSheenShader(VelvetColorMath.withAlpha(0xFFFFFFFF, sheenAlpha), sheenH));
             canvas.drawRoundRect(localRect, rad, rad, sheenPaint);
         }
 
-        // 3. Crisp 1dp top-lit luminous rim
+        // 4. Crisp 1dp dynamic-height 3-stop Fresnel rim
         int rimColor = VelvetColorMath.computeGlassRimColor(accent, isDark, intensity);
         int rimTopAlpha = Math.round(Math.min(255, VelvetColorMath.alpha(rimColor) * 1.15f) * clampedAlpha);
-        int rimBotAlpha = Math.max(10, Math.round(rimTopAlpha * 0.25f));
+        int rimMidAlpha = Math.max(6, Math.round(rimTopAlpha * 0.22f));
+        int rimBotAlpha = Math.max(12, Math.round(rimTopAlpha * 0.36f));
         if (rimTopAlpha > 2) {
-            float strokeW = Math.max(1f, dpf2(1f));
+            float strokeW = Math.max(1f, dpf2(0.95f));
             float inset = strokeW * 0.5f;
             rimPaint.setStrokeWidth(strokeW);
             rimPaint.setShader(getCardRimShader(
                     VelvetColorMath.withAlpha(rimColor, rimTopAlpha),
+                    VelvetColorMath.withAlpha(rimColor, rimMidAlpha),
                     VelvetColorMath.withAlpha(rimColor, rimBotAlpha),
-                    Math.max(4f, Math.min(dp(84), h))
+                    Math.max(4f, h)
             ));
             tempRimRect.set(inset, inset, w - inset, h - inset);
             canvas.drawRoundRect(tempRimRect, Math.max(0f, rad - inset), Math.max(0f, rad - inset), rimPaint);
@@ -810,12 +798,12 @@ public final class VelvetGlassHelper {
         boolean isDark = Theme.isCurrentThemeDark();
         float intensity = VelvetRadiusHelper.getBlurIntensityFraction();
         float clampedAlpha = Math.max(0f, Math.min(1f, alpha));
-        int topAlpha = Math.round((isDark ? 16 + 18 * intensity : 44 + 34 * intensity) * clampedAlpha);
+        int topAlpha = Math.round((isDark ? 12 + 12 * intensity : 32 + 24 * intensity) * clampedAlpha);
         if (topAlpha <= 2) {
             return;
         }
         float h = bounds.height();
-        float sheenH = Math.max(2f, Math.min(dp(20), h * 0.45f));
+        float sheenH = Math.max(2f, Math.min(dp(9), h * 0.30f));
 
         canvas.save();
         canvas.translate(bounds.left, bounds.top);
@@ -833,17 +821,21 @@ public final class VelvetGlassHelper {
     }
 
     /**
-     * Draws an authentic iOS 26 / VisionOS Liquid Glass pill switch (46x26dp capsule with frosted
-     * translucent OFF track, glowing Velvet gradient ON track, crisp specular rim, and solid white
-     * elevated thumb). Zero per-frame allocations.
+     * Draws an authentic iOS 26 Liquid Glass pill switch (50x30dp capsule with frosted translucent
+     * OFF track, accent-harmonized ON gradient or luminous Pearl glass track, crisp 1dp Fresnel rim,
+     * and elevated pure-white thumb with subtle slide/press stretch). Zero per-frame allocations.
      */
     public static void drawIosGlassSwitch(Canvas canvas, int viewWidth, int viewHeight, float progress, int accent, boolean isDark) {
+        drawIosGlassSwitch(canvas, viewWidth, viewHeight, progress, false, accent, isDark);
+    }
+
+    public static void drawIosGlassSwitch(Canvas canvas, int viewWidth, int viewHeight, float progress, boolean pressed, int accent, boolean isDark) {
         if (viewWidth <= 0 || viewHeight <= 0) {
             return;
         }
         float p = Math.max(0f, Math.min(1f, progress));
-        float targetW = dp(48);
-        float targetH = dp(28);
+        float targetW = dp(50);
+        float targetH = dp(30);
         float trackW = viewWidth > targetW ? targetW : Math.max(viewWidth - dp(1), viewWidth * 0.96f);
         float trackH = viewHeight > targetH ? targetH : Math.max(viewHeight - dp(1), viewHeight * 0.95f);
         if (trackW <= dp(12) || trackH <= dp(10)) {
@@ -870,9 +862,9 @@ public final class VelvetGlassHelper {
             int c1;
             int c2;
             if (lightAccent && VelvetColorMath.isMonochrome(resolvedAccent)) {
-                // Monochrome Pearl/White accent: refined frosted platinum glass track so white thumb stays crisp
-                c1 = isDark ? 0xFF7D8798 : 0xFF94A3B8;
-                c2 = isDark ? 0xFFC5CEDB : 0xFFCBD5E1;
+                // Monochrome Pearl/White accent: luminous smoked platinum glass so pure-white thumb pops crisply
+                c1 = isDark ? 0xFF758094 : 0xFF94A3B8;
+                c2 = isDark ? 0xFFCFD7E4 : 0xFFCBD5E1;
             } else {
                 int shiftedDeep = VelvetColorMath.shiftGradientTone(resolvedAccent, false);
                 c1 = VelvetColorMath.blend(resolvedAccent, shiftedDeep, isDark ? 0.35f : 0.22f);
@@ -888,46 +880,109 @@ public final class VelvetGlassHelper {
             switchTrackPaint.setShader(null);
         }
 
-        // 3. Subtle top inner specular sheen on track
-        int sheenAlpha = Math.round((isDark ? 24 : 42) + 18 * p);
-        sheenPaint.setShader(getOverlaySheenShader(VelvetColorMath.withAlpha(0xFFFFFFFF, sheenAlpha), trackH * 0.55f));
+        // 3. Tight top micro-rim sheen on track
+        int sheenAlpha = Math.round((isDark ? 20 : 38) + 16 * p);
+        sheenPaint.setShader(getOverlaySheenShader(VelvetColorMath.withAlpha(0xFFFFFFFF, sheenAlpha), Math.min(dp(8), trackH * 0.36f)));
         canvas.drawRoundRect(localRect, radius, radius, sheenPaint);
 
-        // 4. Crisp 1dp top-lit specular glass rim around track
-        float strokeW = Math.max(1f, dpf2(1f));
+        // 4. Crisp 1dp top-lit Fresnel glass rim around track
+        float strokeW = Math.max(1f, dpf2(0.95f));
         float inset = strokeW * 0.5f;
         tempRimRect.set(inset, inset, trackW - inset, trackH - inset);
         switchRimPaint.setStrokeWidth(strokeW);
-        int rimTop = VelvetColorMath.withAlpha(0xFFFFFFFF, Math.round((isDark ? 56 : 110) + 46 * p));
-        int rimBottom = VelvetColorMath.withAlpha(0xFFFFFFFF, Math.round((isDark ? 16 : 36) + 14 * p));
+        int rimTop = VelvetColorMath.withAlpha(0xFFFFFFFF, Math.round((isDark ? 60 : 114) + 46 * p));
+        int rimBottom = VelvetColorMath.withAlpha(0xFFFFFFFF, Math.round((isDark ? 18 : 38) + 16 * p));
         switchRimPaint.setShader(getOverlayRimShader(rimTop, rimBottom, trackH));
         canvas.drawRoundRect(tempRimRect, radius - inset, radius - inset, switchRimPaint);
 
-        // 5. Elevated solid pure-white iOS thumb with proportional padding & subtle mid-transition stretch
-        float thumbPad = Math.max(dpf2(2f), trackH * 0.11f);
+        // 5. Elevated solid pure-white iOS 26 thumb with tactile glide & press stretch
+        float thumbPad = Math.max(dpf2(2.2f), trackH * 0.105f);
         float thumbDiameter = Math.max(dp(8), trackH - thumbPad * 2f);
         float thumbRadius = thumbDiameter / 2f;
         float travel = Math.max(0f, trackW - thumbPad * 2f - thumbDiameter);
         float cx = thumbPad + thumbRadius + travel * p;
         float cy = trackH / 2f;
-        // Gentle iOS 26 tactile stretch while sliding
-        float midStretch = (float) Math.sin(p * Math.PI) * Math.min(dp(2.2f), travel * 0.18f);
-        float halfW = thumbRadius + midStretch;
+        float midStretch = (float) Math.sin(p * Math.PI) * Math.min(dp(2.6f), travel * 0.22f);
+        float pressStretch = pressed ? Math.min(dp(2.2f), travel * 0.16f) : 0f;
+        float halfW = thumbRadius + midStretch + pressStretch;
+        float minLeft = thumbPad;
+        float maxRight = trackW - thumbPad;
+        float thumbL = Math.max(minLeft, cx - halfW);
+        float thumbR = Math.min(maxRight, cx + halfW);
 
-        // Soft drop shadow behind thumb (slightly deeper on bright pearl/white track for crisp definition)
-        switchShadowPaint.setColor(lightAccent ? 0x5C000000 : (isDark ? 0x44000000 : 0x2E000000));
-        tempRimRect.set(cx - halfW, cy - thumbRadius + dp(1.2f), cx + halfW, cy + thumbRadius + dp(1.2f));
+        // Soft drop shadow behind thumb
+        switchShadowPaint.setColor(lightAccent ? 0x5C000000 : (isDark ? 0x48000000 : 0x30000000));
+        tempRimRect.set(thumbL, cy - thumbRadius + dp(1.2f), thumbR, cy + thumbRadius + dp(1.2f));
         canvas.drawRoundRect(tempRimRect, thumbRadius, thumbRadius, switchShadowPaint);
 
-        // Crisp white thumb
+        // Crisp pure-white thumb
         switchThumbPaint.setColor(0xFFFFFFFF);
-        tempRimRect.set(cx - halfW, cy - thumbRadius, cx + halfW, cy + thumbRadius);
+        tempRimRect.set(thumbL, cy - thumbRadius, thumbR, cy + thumbRadius);
         canvas.drawRoundRect(tempRimRect, thumbRadius, thumbRadius, switchThumbPaint);
 
         if (lightAccent && p > 0.1f) {
             switchThumbRingPaint.setStrokeWidth(dpf2(0.8f));
-            switchThumbRingPaint.setColor(VelvetColorMath.withAlpha(0xFF10121C, Math.round(54 * p)));
+            switchThumbRingPaint.setColor(VelvetColorMath.withAlpha(0xFF10121C, Math.round(58 * p)));
             canvas.drawRoundRect(tempRimRect, thumbRadius, thumbRadius, switchThumbRingPaint);
+        }
+
+        canvas.restore();
+    }
+
+    /**
+     * Reusable zero-allocation iOS 26 frosted Liquid Glass pill / lens renderer for tab lenses,
+     * folder pills, reaction pills, pinned chat cards, reply quotes, and profile action pills.
+     */
+    public static void drawGlassLensPill(
+            Canvas canvas,
+            float left,
+            float top,
+            float right,
+            float bottom,
+            float cornerRadius,
+            int fillColor,
+            boolean isDark,
+            float rimBoost) {
+        float w = right - left;
+        float h = bottom - top;
+        if (w <= 2f || h <= 2f) {
+            return;
+        }
+        float rad = Math.min(cornerRadius, Math.min(w, h) * 0.5f);
+        float intensity = VelvetRadiusHelper.getBlurIntensityFraction();
+
+        canvas.save();
+        canvas.translate(left, top);
+        localRect.set(0f, 0f, w, h);
+
+        // 1. Translucent frosted glass body
+        fillPaint.setColor(fillColor);
+        canvas.drawRoundRect(localRect, rad, rad, fillPaint);
+
+        // 2. Micro-rim top specular light catch (tight 7dp edge highlight)
+        int sheenAlpha = Math.min(255, Math.round((isDark ? 18 + 14 * intensity : 48 + 26 * intensity) * rimBoost));
+        if (sheenAlpha > 2) {
+            float sheenH = Math.max(2f, Math.min(dp(7), h * 0.34f));
+            sheenPaint.setShader(getOverlaySheenShader(VelvetColorMath.withAlpha(0xFFFFFFFF, sheenAlpha), sheenH));
+            canvas.drawRoundRect(localRect, rad, rad, sheenPaint);
+        }
+
+        // 3. 1dp 3-stop Fresnel specular rim
+        int topRimAlpha = Math.min(255, Math.round((isDark ? 62 + 40 * intensity : 120 + 60 * intensity) * rimBoost));
+        int midRimAlpha = Math.max(6, Math.round(topRimAlpha * 0.22f));
+        int botRimAlpha = Math.max(10, Math.round(topRimAlpha * 0.38f));
+        if (topRimAlpha > 2) {
+            float strokeW = Math.max(1f, dpf2(0.95f));
+            float inset = strokeW * 0.5f;
+            tempRimRect.set(inset, inset, w - inset, h - inset);
+            rimPaint.setStrokeWidth(strokeW);
+            rimPaint.setShader(getCardRimShader(
+                    VelvetColorMath.withAlpha(0xFFFFFFFF, topRimAlpha),
+                    VelvetColorMath.withAlpha(0xFFFFFFFF, midRimAlpha),
+                    VelvetColorMath.withAlpha(0xFFFFFFFF, botRimAlpha),
+                    Math.max(4f, h)
+            ));
+            canvas.drawRoundRect(tempRimRect, Math.max(0f, rad - inset), Math.max(0f, rad - inset), rimPaint);
         }
 
         canvas.restore();

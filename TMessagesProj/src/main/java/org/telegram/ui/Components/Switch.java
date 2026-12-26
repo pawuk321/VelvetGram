@@ -51,6 +51,21 @@ public class Switch extends View implements Theme.Colorable {
     private float progress;
     private ObjectAnimator checkAnimator;
     private ObjectAnimator iconAnimator;
+    // VelvetGram start
+    private androidx.dynamicanimation.animation.SpringAnimation velvetSpringAnimator;
+    private static final androidx.dynamicanimation.animation.FloatPropertyCompat<Switch> VELVET_PROGRESS_PROP =
+            new androidx.dynamicanimation.animation.FloatPropertyCompat<Switch>("velvetSwitchProgress") {
+                @Override
+                public float getValue(Switch object) {
+                    return object.progress * 100f;
+                }
+
+                @Override
+                public void setValue(Switch object, float value) {
+                    object.setProgress(Math.max(0f, Math.min(1f, value / 100f)));
+                }
+            };
+    // VelvetGram end
 
     private boolean attachedToWindow;
     private boolean isChecked;
@@ -146,6 +161,12 @@ public class Switch extends View implements Theme.Colorable {
             checkAnimator.cancel();
             checkAnimator = null;
         }
+        // VelvetGram start
+        if (velvetSpringAnimator != null) {
+            velvetSpringAnimator.cancel();
+            velvetSpringAnimator = null;
+        }
+        // VelvetGram end
     }
 
     private void cancelIconAnimator() {
@@ -239,6 +260,26 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     private void animateToCheckedState(boolean newCheckedState) {
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                && org.telegram.messenger.velvet.VelvetAnimationEngine.isEnabled()) {
+            cancelCheckAnimator();
+            float target = newCheckedState ? 100f : 0f;
+            velvetSpringAnimator = new androidx.dynamicanimation.animation.SpringAnimation(this, VELVET_PROGRESS_PROP, target);
+            androidx.dynamicanimation.animation.SpringForce force = new androidx.dynamicanimation.animation.SpringForce(target);
+            force.setStiffness(480f);
+            force.setDampingRatio(0.72f);
+            velvetSpringAnimator.setSpring(force);
+            velvetSpringAnimator.setStartValue(progress * 100f);
+            velvetSpringAnimator.addEndListener((anim, canceled, value, velocity) -> {
+                if (velvetSpringAnimator == anim) {
+                    velvetSpringAnimator = null;
+                }
+            });
+            velvetSpringAnimator.start();
+            return;
+        }
+        // VelvetGram end
         checkAnimator = ObjectAnimator.ofFloat(this, "progress", newCheckedState ? 1 : 0);
         checkAnimator.setDuration(200);
         checkAnimator.addListener(new AnimatorListenerAdapter() {
@@ -392,6 +433,7 @@ public class Switch extends View implements Theme.Colorable {
                     getMeasuredWidth(),
                     getMeasuredHeight(),
                     progress,
+                    isPressed() || drawRipple,
                     activeColor,
                     Theme.isCurrentThemeDark()
             );

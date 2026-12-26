@@ -89,7 +89,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
                 @Override
                 public int getShadowColor() {
-                    return isDark() ? 0x04FFFFFF : 0x20000000;
+                    // VelvetGram start
+                    return isDark() ? 0x55000000 : 0x20000000;
+                    // VelvetGram end
                 }
             };
             iBlur3SourceColor = new GlassSourceColor();
@@ -193,15 +195,20 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 setBackground(themedBackground = Theme.createInsetRoundRectDrawable(themedBackgroundPressedColor = pressedColor, rad, dp(6)));
             }
         } else {
-            final int iconColor = Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
+            final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+            final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
+            // VelvetGram start
+            final int iconColor = (org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                    || org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive())
+                    ? org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(color)
+                    : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
+            // VelvetGram end
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
-            progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
-            final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
+            progressView.setProgressColor(iconColor);
             // VelvetGram start
             final int desiredFabRadiusPx = org.telegram.messenger.velvet.VelvetRadiusHelper.isFabCircular()
                     ? -1

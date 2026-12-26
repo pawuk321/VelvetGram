@@ -20482,13 +20482,17 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         public void updateColors() {
             // VelvetGram start
-            int sendBgColor = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
-            int color = isNewDesignSendButton
-                    ? org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(sendBgColor)
-                    : sendBgColor;
-            // VelvetGram end
+            int sendBgColor = isNewDesignSendButton
+                    ? Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider)
+                    : (shouldDrawBackground() ? getFillColor() : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+            int contrastFg = org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(sendBgColor);
+            int color = isNewDesignSendButton ? contrastFg : sendBgColor;
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-            int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
+            int inverseColor = shouldDrawBackground()
+                    ? contrastFg
+                    : Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
+            count.setTextColor(contrastFg);
+            // VelvetGram end
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
                 drawableColor = color;
                 inactiveDrawableColor = c;

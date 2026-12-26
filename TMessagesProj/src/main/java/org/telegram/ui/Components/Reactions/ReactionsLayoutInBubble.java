@@ -1079,6 +1079,15 @@ public class ReactionsLayoutInBubble {
             }
 
             updateColors(progress);
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    && !drawBgOnlyIfChosen && !paid && choosen) {
+                int reactionBg = lastDrawnBackgroundColor;
+                if (Color.alpha(reactionBg) >= 140) {
+                    lastDrawnTextColor = org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(reactionBg);
+                }
+            }
+            // VelvetGram end
             textPaint.setColor(lastDrawnTextColor);
             if (textDrawable != null) {
                 textDrawable.setTextColor(lastDrawnTextColor);
@@ -1148,7 +1157,32 @@ public class ReactionsLayoutInBubble {
                 AndroidUtilities.rectTmp.right -= dp(4);
             }
             final boolean particlesEnabled = particles != null && LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS);
-            drawRoundRect(canvas, AndroidUtilities.rectTmp, rad, paint);
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    && !drawBgOnlyIfChosen && !isTag && alpha > 0.02f) {
+                boolean isDark = Theme.isCurrentThemeDark();
+                int pillFill = paint.getColor();
+                if (!choosen && !paid && Color.alpha(pillFill) < (isDark ? 48 : 36)) {
+                    pillFill = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                            org.telegram.messenger.velvet.VelvetColorMath.opaque(pillFill),
+                            Math.round((isDark ? 48 : 38) * alpha)
+                    );
+                }
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                        canvas,
+                        AndroidUtilities.rectTmp.left,
+                        AndroidUtilities.rectTmp.top,
+                        AndroidUtilities.rectTmp.right,
+                        AndroidUtilities.rectTmp.bottom,
+                        rad,
+                        pillFill,
+                        isDark,
+                        (choosen ? 0.92f : 0.58f) * alpha
+                );
+            } else {
+                drawRoundRect(canvas, AndroidUtilities.rectTmp, rad, paint);
+            }
+            // VelvetGram end
             if (isTag && drawTagDot()) {
                 Paint paint;
                 if (cutTagCircle) {

@@ -23388,6 +23388,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             radialProgress.iconScale *= mediaSpoilerRevealProgress;
         }
         radialProgress.draw(canvas);
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                && currentMessageObject != null
+                && (currentMessageObject.isVoice() || currentMessageObject.isMusic())) {
+            RectF pr = radialProgress.getProgressRect();
+            if (pr != null && pr.width() > 4f && pr.height() > 4f) {
+                canvas.save();
+                canvas.translate(pr.left, pr.top);
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassOverlayOnBounds(
+                        canvas, pr.width(), pr.height(), Math.min(pr.width(), pr.height()) * 0.5f
+                );
+                canvas.restore();
+            }
+        }
+        // VelvetGram end
 
         if (withPeriod) {
             canvas.save();

@@ -457,6 +457,21 @@ public class ChatActivity extends BaseFragment implements
     private FrameLayout chatInputInAppContainer;
     private WallpaperBitmapProvider wallpaperBitmapProvider = new WallpaperBitmapProvider();
 
+    // VelvetGram start
+    private int computeVelvetFadeOverlayColor() {
+        if (isCompactMode()) {
+            return getThemedColor(Theme.key_chat_compact_backgroundGradient);
+        }
+        boolean isDark = themeDelegate != null ? themeDelegate.isDark() : Theme.isCurrentThemeDark();
+        if (isDark) {
+            return org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled ? 0xD8000000 : 0xCC07080D;
+        }
+        return org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                getThemedColor(Theme.key_windowBackgroundWhite), 0xCC
+        );
+    }
+    // VelvetGram end
+
     private ChatActivityFadeView chatActivityFadeView;
     protected ChatActivityEnterView chatActivityEnterView;
     private ChatActivityEnterTopView chatActivityEnterTopView;
@@ -7151,6 +7166,9 @@ public class ChatActivity extends BaseFragment implements
         chatActivityFadeView.setup(navbarContentDrawableFactory);
         chatActivityFadeView.setFadeHeightTop(dp(48));
         chatActivityFadeView.setFadeHeightBottom(dp(48));
+        // VelvetGram start
+        chatActivityFadeView.setOverlayColor(computeVelvetFadeOverlayColor());
+        // VelvetGram end
         contentView.addView(chatActivityFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         if (getDialogId() != getUserConfig().getClientUserId()) {
@@ -18488,7 +18506,9 @@ public class ChatActivity extends BaseFragment implements
             navbarContentSourceWallpaper.setSource(source);
             invalidateGlassSources();
             if (chatActivityFadeView != null) {
-                chatActivityFadeView.setOverlayColor(isCompactMode() ? getThemedColor(Theme.key_chat_compact_backgroundGradient) : 0);
+                // VelvetGram start
+                chatActivityFadeView.setOverlayColor(computeVelvetFadeOverlayColor());
+                // VelvetGram end
                 chatActivityFadeView.invalidate();
             }
             if (chatInputViewsContainer != null) {

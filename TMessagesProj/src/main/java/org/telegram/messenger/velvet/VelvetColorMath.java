@@ -482,7 +482,7 @@ public final class VelvetColorMath {
         boolean mono = isMonochrome(accent);
         int tinted;
         if (amoled) {
-            tinted = blend(0xFF0A0B10, opaque(accent), (mono ? 0.045f : 0.05f) * t);
+            tinted = blend(0xFF12141B, opaque(accent), (mono ? 0.045f : 0.055f) * t);
         } else if (isDark) {
             int glassDark = blend(base, 0xFF161722, 0.65f);
             tinted = blend(glassDark, opaque(accent), 0.055f * t);
@@ -633,15 +633,17 @@ public final class VelvetColorMath {
             int glassAnchor = amoled ? 0xFF0E0F18 : 0xFF171824;
             rgb = blend(opaque(baseBg), glassAnchor, 0.45f * t);
             rgb = blend(rgb, opaque(accent), 0.05f * t);
-            // Target ~0.64-0.74 opacity at default 78% intensity so blurred backdrop clearly glows through
-            float scale = 1.06f - 0.30f * t;
+            // AMOLED stays within 0.58-0.68 opacity; faint overlays are never lifted to the floor
+            float scale = (amoled ? 1.00f : 1.06f) - 0.30f * t;
             targetAlpha = clampByte(Math.round(baseAlpha * scale));
-            targetAlpha = Math.max(128, Math.min(220, targetAlpha));
+            targetAlpha = Math.max(Math.min(baseAlpha, amoled ? 148 : 128), Math.min(amoled ? 173 : 220, targetAlpha));
         } else {
-            rgb = blend(opaque(baseBg), 0xFFFFFFFF, 0.18f * t);
+            // dark surfaces in light themes carry white text, so they are not whitened
+            int brightness = (299 * ((baseBg >> 16) & 0xFF) + 587 * ((baseBg >> 8) & 0xFF) + 114 * (baseBg & 0xFF)) / 1000;
+            rgb = brightness < 128 ? opaque(baseBg) : blend(opaque(baseBg), 0xFFFFFFFF, 0.18f * t);
             float scale = 1.08f - 0.22f * t;
             targetAlpha = clampByte(Math.round(baseAlpha * scale));
-            targetAlpha = Math.max(152, Math.min(236, targetAlpha));
+            targetAlpha = Math.max(Math.min(baseAlpha, 152), Math.min(236, targetAlpha));
         }
         return withAlpha(rgb, targetAlpha);
     }

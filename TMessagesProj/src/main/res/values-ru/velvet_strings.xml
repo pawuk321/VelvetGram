@@ -14,13 +14,30 @@
     <string name="VelvetPreviewTapHint">Нажмите на карточку для теста пружины...</string>
     <string name="VelvetPreviewToday">Сегодня</string>
 
-    <string name="VelvetPresetNoir">Velvet Noir</string>
-    <string name="VelvetPresetAmoledPearl">AMOLED Белый</string>
+    <string name="VelvetPresetNoir">Velvet Титан</string>
+    <string name="VelvetPresetAmoledPearl">Obsidian Жемчуг</string>
+    <string name="VelvetPresetSapphire">Сапфир OLED</string>
+    <string name="VelvetPresetEmerald">Изумруд OLED</string>
+    <string name="VelvetPresetFrost">Морозное стекло</string>
     <string name="VelvetPresetAmethyst">Аметист Стекло</string>
     <string name="VelvetPresetOled">AMOLED Неон</string>
     <string name="VelvetPresetMaterialYou">Material You</string>
     <string name="VelvetPresetMinimal">Мягкий стиль</string>
     <string name="VelvetPresetStock">Стандарт</string>
+
+    <string name="VelvetPreviewQuoteAuthor">VelvetGram</string>
+    <string name="VelvetPreviewQuoteText">Оптическое преломление стекла</string>
+
+    <string name="VelvetBentoGhostOn">Призрак ВКЛ</string>
+    <string name="VelvetBentoGhostOff">Призрак</string>
+    <string name="VelvetBentoDesign">Дизайн</string>
+    <string name="VelvetBentoGhost">Призрак</string>
+    <string name="VelvetBentoPremium">Premium</string>
+    <string name="VelvetAppIconsSection">Иконки приложения</string>
+    <string name="VelvetTaillessBubbles">Пузыри без хвостиков</string>
+    <string name="VelvetTaillessBubblesDesc">Чистые скруглённые углы Pro-стиля без хвостиков</string>
+    <string name="VelvetChatMicroMesh">Оптическая микро-сетка AMOLED</string>
+    <string name="VelvetChatMicroMeshDesc">Едва заметная геометрия на OLED-фоне для преломления стекла</string>
 
     <string name="VelvetSectionColors">Цвета и Liquid Glass</string>
     <string name="VelvetCustomHexColor">Свой HEX-цвет акцента</string>

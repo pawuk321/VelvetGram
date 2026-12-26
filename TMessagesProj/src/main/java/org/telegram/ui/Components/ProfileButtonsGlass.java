@@ -53,11 +53,15 @@ public final class ProfileButtonsGlass {
         PHOTO_MATRIX = matrix.getArray();
     }
 
-    /** Transparent: the color is the source's, the action buttons have no stroke and no shadow. */
+    /** Transparent: the color is the source's, with VelvetGram Liquid Glass specular rims & ambient shadow. */
     public static final BlurredBackgroundColorProvider NO_COLORS = new BlurredBackgroundColorProvider() {
         @Override
         public int getShadowColor() {
-            return 0;
+            // VelvetGram start
+            return org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    ? (Theme.isCurrentThemeDark() ? 0x3C000000 : 0x1A000000)
+                    : 0;
+            // VelvetGram end
         }
 
         @Override
@@ -67,12 +71,20 @@ public final class ProfileButtonsGlass {
 
         @Override
         public int getStrokeColorTop() {
-            return 0;
+            // VelvetGram start
+            return org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    ? (Theme.isCurrentThemeDark() ? 0x38FFFFFF : 0x80FFFFFF)
+                    : 0;
+            // VelvetGram end
         }
 
         @Override
         public int getStrokeColorBottom() {
-            return 0;
+            // VelvetGram start
+            return org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    ? (Theme.isCurrentThemeDark() ? 0x16FFFFFF : 0x30FFFFFF)
+                    : 0;
+            // VelvetGram end
         }
     };
 

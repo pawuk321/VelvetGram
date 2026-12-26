@@ -14,13 +14,30 @@
     <string name="VelvetPreviewTapHint">Tap card to preview spring physics...</string>
     <string name="VelvetPreviewToday">Today</string>
 
-    <string name="VelvetPresetNoir">Velvet Noir</string>
-    <string name="VelvetPresetAmoledPearl">AMOLED Pearl</string>
+    <string name="VelvetPresetNoir">Velvet Titanium</string>
+    <string name="VelvetPresetAmoledPearl">Obsidian Pearl</string>
+    <string name="VelvetPresetSapphire">Midnight Sapphire</string>
+    <string name="VelvetPresetEmerald">Emerald Obsidian</string>
+    <string name="VelvetPresetFrost">Frost Glass</string>
     <string name="VelvetPresetAmethyst">Amethyst Glass</string>
     <string name="VelvetPresetOled">Pure OLED Neon</string>
     <string name="VelvetPresetMaterialYou">Material You</string>
     <string name="VelvetPresetMinimal">Minimal Soft</string>
     <string name="VelvetPresetStock">Stock</string>
+
+    <string name="VelvetPreviewQuoteAuthor">VelvetGram</string>
+    <string name="VelvetPreviewQuoteText">Optical refraction active</string>
+
+    <string name="VelvetBentoGhostOn">Ghost ON</string>
+    <string name="VelvetBentoGhostOff">Ghost</string>
+    <string name="VelvetBentoDesign">Design</string>
+    <string name="VelvetBentoGhost">Ghost Mode</string>
+    <string name="VelvetBentoPremium">Premium</string>
+    <string name="VelvetAppIconsSection">App Icons</string>
+    <string name="VelvetTaillessBubbles">Tail-less Pro Bubbles</string>
+    <string name="VelvetTaillessBubblesDesc">Clean continuous squircle corners without speech tails</string>
+    <string name="VelvetChatMicroMesh">AMOLED Optical Micro-Mesh</string>
+    <string name="VelvetChatMicroMeshDesc">Ultra-subtle hairline grid on OLED chats for crisp glass refraction</string>
 
     <string name="VelvetSectionColors">Colors &amp; Liquid Glass</string>
     <string name="VelvetCustomHexColor">Custom Accent HEX</string>

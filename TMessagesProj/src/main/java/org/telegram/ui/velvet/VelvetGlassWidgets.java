@@ -3,7 +3,6 @@ package org.telegram.ui.velvet;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -18,10 +17,13 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.dynamicanimation.animation.FloatPropertyCompat;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.velvet.VelvetColorMath;
@@ -69,8 +71,8 @@ public final class VelvetGlassWidgets {
     }
 
     /**
-     * Root container that renders VelvetGram's subtle obsidian + violet/indigo ambient nebula orbs
-     * behind translucent Liquid Glass cards.
+     * Root container that renders VelvetGram's clean Plane 0 canvas (pure #000000 AMOLED,
+     * Obsidian Graphite #07080D, or Cool Alabaster #F2F4F8) with zero painted nebula blobs.
      */
     public static class AmbientFrameLayout extends FrameLayout {
         public AmbientFrameLayout(Context context) {
@@ -82,10 +84,7 @@ public final class VelvetGlassWidgets {
         protected void onDraw(Canvas canvas) {
             boolean isDark = Theme.isCurrentThemeDark();
             boolean amoled = isDark && VelvetConfig.pureAmoledEnabled;
-            int accent = VelvetConfig.isThemeOverrideActive()
-                    ? VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark)
-                    : Theme.getColor(Theme.key_chats_actionBackground);
-            VelvetGlassHelper.drawAmbientNebulaBackground(canvas, getWidth(), getHeight(), accent, isDark, amoled);
+            canvas.drawColor(VelvetGlassHelper.resolveCanvasBackgroundColor(isDark, amoled));
         }
     }
 
@@ -257,9 +256,11 @@ public final class VelvetGlassWidgets {
                 trackFillPaint.setShader(null);
             }
 
-            // 3. Soft glowing accent halo around thumb
+            // 3. Soft accent halo around thumb (prevent white-on-white bloom on Pearl/White accents)
             float thumbR = dragging ? dp(10.2f) : dp(9f);
-            haloPaint.setColor(VelvetColorMath.withAlpha(accentColor, dragging ? 78 : 48));
+            int haloBase = monoLight ? (isDark ? 0xFF94A3B8 : 0xFF64748B) : accentColor;
+            int haloAlpha = monoLight ? (dragging ? 56 : 32) : (dragging ? 78 : 48);
+            haloPaint.setColor(VelvetColorMath.withAlpha(haloBase, haloAlpha));
             canvas.drawCircle(thumbX, cy, thumbR + dp(4.5f), haloPaint);
 
             // 4. Crisp drop shadow + pure white thumb + high-contrast rim
@@ -303,8 +304,22 @@ public final class VelvetGlassWidgets {
         private float animatedIndex = 0f;
         private int accentColor = 0xFF8B5CF6;
         private boolean isDark = true;
-        private ValueAnimator slideAnimator;
+        private SpringAnimation slideSpring;
         private OnSegmentSelectedListener listener;
+
+        private static final FloatPropertyCompat<GlassSegmentedControl> SEGMENT_INDEX_PROP =
+                new FloatPropertyCompat<GlassSegmentedControl>("velvetSegmentIndex") {
+                    @Override
+                    public float getValue(GlassSegmentedControl object) {
+                        return object.animatedIndex * 100f;
+                    }
+
+                    @Override
+                    public void setValue(GlassSegmentedControl object, float value) {
+                        object.animatedIndex = value / 100f;
+                        object.invalidate();
+                    }
+                };
 
         public GlassSegmentedControl(Context context, int count) {
             super(context);
@@ -359,19 +374,24 @@ public final class VelvetGlassWidgets {
         public void setSelectedIndex(int index, boolean animated) {
             int clamped = VelvetConfig.clamp(index, 0, Math.max(0, labelViews.length - 1));
             selectedIndex = clamped;
-            if (slideAnimator != null) {
-                slideAnimator.cancel();
-                slideAnimator = null;
+            if (slideSpring != null) {
+                slideSpring.cancel();
+                slideSpring = null;
             }
             if (animated) {
-                slideAnimator = ValueAnimator.ofFloat(animatedIndex, clamped);
-                slideAnimator.setDuration(220);
-                slideAnimator.setInterpolator(new DecelerateInterpolator(1.8f));
-                slideAnimator.addUpdateListener(a -> {
-                    animatedIndex = (Float) a.getAnimatedValue();
-                    invalidate();
+                float target = clamped * 100f;
+                slideSpring = new SpringAnimation(this, SEGMENT_INDEX_PROP, target);
+                SpringForce force = new SpringForce(target);
+                force.setStiffness(460f);
+                force.setDampingRatio(0.74f);
+                slideSpring.setSpring(force);
+                slideSpring.setStartValue(animatedIndex * 100f);
+                slideSpring.addEndListener((anim, canceled, value, velocity) -> {
+                    if (slideSpring == anim) {
+                        slideSpring = null;
+                    }
                 });
-                slideAnimator.start();
+                slideSpring.start();
             } else {
                 animatedIndex = clamped;
             }
@@ -379,12 +399,17 @@ public final class VelvetGlassWidgets {
             invalidate();
         }
 
+        private boolean isMonoPearlDark() {
+            return isDark && VelvetColorMath.isMonochrome(accentColor)
+                    && VelvetColorMath.relativeLuminance(accentColor) > 0.62;
+        }
+
         private void updateLabelColors() {
-            int onAccent = VelvetColorMath.deriveTextOnAccent(accentColor);
+            int activeText = isMonoPearlDark() ? 0xFFFFFFFF : VelvetColorMath.deriveTextOnAccent(accentColor);
             int inactive = isDark ? 0xFF9EA3BA : 0xFF5A6075;
             for (int i = 0; i < labelViews.length; i++) {
                 boolean active = i == selectedIndex;
-                labelViews[i].setTextColor(active ? onAccent : inactive);
+                labelViews[i].setTextColor(active ? activeText : inactive);
                 labelViews[i].setTypeface(active
                         ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM)
                         : Typeface.DEFAULT);
@@ -424,12 +449,20 @@ public final class VelvetGlassWidgets {
                 cachedPillDark = isDark;
                 cachedPillW = segW;
                 cachedPillH = innerH;
-                int shiftedDeep = VelvetColorMath.shiftGradientTone(accentColor, false);
-                int c1 = VelvetColorMath.blend(accentColor, 0xFFFFFFFF, isDark ? 0.14f : 0.06f);
-                int c2 = VelvetColorMath.blend(accentColor, shiftedDeep, isDark ? 0.32f : 0.20f);
+                int c1;
+                int c2;
+                if (isMonoPearlDark()) {
+                    // Monochrome Pearl smoked titanium glass pill with crisp white label
+                    c1 = 0xFF353A4A;
+                    c2 = 0xFF222633;
+                } else {
+                    int shiftedDeep = VelvetColorMath.shiftGradientTone(accentColor, false);
+                    c1 = VelvetColorMath.blend(accentColor, 0xFFFFFFFF, isDark ? 0.14f : 0.06f);
+                    c2 = VelvetColorMath.blend(accentColor, shiftedDeep, isDark ? 0.32f : 0.20f);
+                }
                 cachedPillGradient = new LinearGradient(0f, 0f, segW, innerH, c1, c2, Shader.TileMode.CLAMP);
-                cachedPillSheen = new LinearGradient(0f, 0f, 0f, Math.max(2f, innerH * 0.55f),
-                        0x34FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+                cachedPillSheen = new LinearGradient(0f, 0f, 0f, Math.max(2f, dp(8)),
+                        0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
             }
 
             canvas.save();

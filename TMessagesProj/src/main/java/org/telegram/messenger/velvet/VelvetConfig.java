@@ -21,14 +21,17 @@ public final class VelvetConfig {
 
     // Design presets
     public static final int PRESET_CUSTOM = -1;
-    public static final int PRESET_VELVET_NOIR = 0;
+    public static final int PRESET_VELVET_NOIR = 0;        // Velvet Titanium (Obsidian + Amethyst)
     public static final int PRESET_AMETHYST_GLASS = 1;
     public static final int PRESET_PURE_OLED_NEON = 2;
     public static final int PRESET_MATERIAL_YOU = 3;
     public static final int PRESET_MINIMAL_SOFT = 4;
     public static final int PRESET_STOCK = 5;
-    public static final int PRESET_AMOLED_PEARL = 6;
-    private static final int MAX_PRESET = PRESET_AMOLED_PEARL;
+    public static final int PRESET_AMOLED_PEARL = 6;      // Obsidian Pearl (Flagship AMOLED + White/Pearl)
+    public static final int PRESET_MIDNIGHT_SAPPHIRE = 7; // Midnight Sapphire (Deep OLED + Ice Blue)
+    public static final int PRESET_EMERALD_OBSIDIAN = 8;  // Emerald Obsidian (AMOLED + Emerald)
+    public static final int PRESET_FROST_GLASS = 9;       // Frost Glass (Light Mode iOS 26 Glass)
+    private static final int MAX_PRESET = PRESET_FROST_GLASS;
 
     // Animation physics styles
     public static final int ANIM_OFF = 0;
@@ -65,15 +68,17 @@ public final class VelvetConfig {
     public static final int MIN_BLUR_INTENSITY = 0;
     public static final int MAX_BLUR_INTENSITY = 100;
 
-    // Cached hot-path state (Velvet Noir defaults out of the box)
-    public static volatile int designPreset = PRESET_VELVET_NOIR;
+    // Cached hot-path state (Obsidian Pearl flagship defaults out of the box)
+    public static volatile int designPreset = PRESET_AMOLED_PEARL;
     public static volatile boolean customAccentEnabled = true;
-    public static volatile int customAccentColor = 0xFF8B5CF6;
+    public static volatile int customAccentColor = 0xFFE2E8F0;
     public static volatile boolean materialYouEnabled = false;
-    public static volatile boolean pureAmoledEnabled = false;
+    public static volatile boolean pureAmoledEnabled = true;
     public static volatile boolean frostedBlurEnabled = true;
     public static volatile boolean liquidGlassEnabled = true;
-    public static volatile int blurIntensity = 78;
+    public static volatile int blurIntensity = 84;
+    public static volatile boolean taillessBubbles = false;
+    public static volatile boolean chatMicroMesh = true;
 
     public static volatile int avatarRadiusDp = 16;
     public static volatile int bubbleRadiusDp = 18;
@@ -161,14 +166,16 @@ public final class VelvetConfig {
             return;
         }
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        designPreset = clamp(prefs.getInt("designPreset", PRESET_VELVET_NOIR), PRESET_CUSTOM, MAX_PRESET);
+        designPreset = clamp(prefs.getInt("designPreset", PRESET_AMOLED_PEARL), PRESET_CUSTOM, MAX_PRESET);
         customAccentEnabled = prefs.getBoolean("customAccentEnabled", true);
-        customAccentColor = VelvetColorMath.opaque(prefs.getInt("customAccentColor", 0xFF8B5CF6));
+        customAccentColor = VelvetColorMath.opaque(prefs.getInt("customAccentColor", 0xFFE2E8F0));
         materialYouEnabled = prefs.getBoolean("materialYouEnabled", false);
-        pureAmoledEnabled = prefs.getBoolean("pureAmoledEnabled", false);
+        pureAmoledEnabled = prefs.getBoolean("pureAmoledEnabled", true);
         frostedBlurEnabled = prefs.getBoolean("frostedBlurEnabled", true);
         liquidGlassEnabled = prefs.getBoolean("liquidGlassEnabled", true);
-        blurIntensity = clamp(prefs.getInt("blurIntensity", 78), MIN_BLUR_INTENSITY, MAX_BLUR_INTENSITY);
+        blurIntensity = clamp(prefs.getInt("blurIntensity", 84), MIN_BLUR_INTENSITY, MAX_BLUR_INTENSITY);
+        taillessBubbles = prefs.getBoolean("taillessBubbles", false);
+        chatMicroMesh = prefs.getBoolean("chatMicroMesh", true);
 
         avatarRadiusDp = clamp(prefs.getInt("avatarRadiusDp", 16), MIN_AVATAR_RADIUS_DP, MAX_AVATAR_RADIUS_DP);
         bubbleRadiusDp = clamp(prefs.getInt("bubbleRadiusDp", 18), MIN_BUBBLE_RADIUS_DP, MAX_BUBBLE_RADIUS_DP);
@@ -228,6 +235,8 @@ public final class VelvetConfig {
                 .putBoolean("frostedBlurEnabled", frostedBlurEnabled)
                 .putBoolean("liquidGlassEnabled", liquidGlassEnabled)
                 .putInt("blurIntensity", blurIntensity)
+                .putBoolean("taillessBubbles", taillessBubbles)
+                .putBoolean("chatMicroMesh", chatMicroMesh)
                 .putInt("avatarRadiusDp", avatarRadiusDp)
                 .putInt("bubbleRadiusDp", bubbleRadiusDp)
                 .putInt("cardRadiusDp", cardRadiusDp)
@@ -377,6 +386,63 @@ public final class VelvetConfig {
                 animationStyle = ANIM_VELVET_SPRING;
                 break;
 
+            case PRESET_MIDNIGHT_SAPPHIRE:
+                customAccentEnabled = true;
+                customAccentColor = 0xFF38BDF8;
+                materialYouEnabled = false;
+                pureAmoledEnabled = true;
+                frostedBlurEnabled = true;
+                liquidGlassEnabled = true;
+                blurIntensity = 82;
+                avatarRadiusDp = 16;
+                bubbleRadiusDp = 18;
+                cardRadiusDp = 20;
+                inputBarRadiusDp = 24;
+                fabRadiusDp = 16;
+                typingSpringAnimation = true;
+                sendBounceAnimation = true;
+                listEntranceAnimation = true;
+                animationStyle = ANIM_VELVET_SPRING;
+                break;
+
+            case PRESET_EMERALD_OBSIDIAN:
+                customAccentEnabled = true;
+                customAccentColor = 0xFF10B981;
+                materialYouEnabled = false;
+                pureAmoledEnabled = true;
+                frostedBlurEnabled = true;
+                liquidGlassEnabled = true;
+                blurIntensity = 80;
+                avatarRadiusDp = 16;
+                bubbleRadiusDp = 18;
+                cardRadiusDp = 20;
+                inputBarRadiusDp = 24;
+                fabRadiusDp = 16;
+                typingSpringAnimation = true;
+                sendBounceAnimation = true;
+                listEntranceAnimation = true;
+                animationStyle = ANIM_VELVET_SPRING;
+                break;
+
+            case PRESET_FROST_GLASS:
+                customAccentEnabled = true;
+                customAccentColor = 0xFF3B82F6;
+                materialYouEnabled = false;
+                pureAmoledEnabled = false;
+                frostedBlurEnabled = true;
+                liquidGlassEnabled = true;
+                blurIntensity = 88;
+                avatarRadiusDp = 18;
+                bubbleRadiusDp = 20;
+                cardRadiusDp = 22;
+                inputBarRadiusDp = 24;
+                fabRadiusDp = 18;
+                typingSpringAnimation = true;
+                sendBounceAnimation = true;
+                listEntranceAnimation = true;
+                animationStyle = ANIM_VELVET_SPRING;
+                break;
+
             case PRESET_STOCK:
             default:
                 customAccentEnabled = false;
@@ -466,7 +532,9 @@ public final class VelvetConfig {
     }
 
     public static void resetDefaults() {
-        applyPresetValues(PRESET_VELVET_NOIR);
+        applyPresetValues(PRESET_AMOLED_PEARL);
+        taillessBubbles = false;
+        chatMicroMesh = true;
         localPremiumEnabled = true;
         localPremiumBadge = true;
         hideSponsoredMessages = true;

@@ -795,7 +795,12 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_tg_plane, 21);
             loadTexture(v -> {
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(ThemeColors.TELEGRAM_COLOR); // It's logo color, it should not be colored by the theme
+                // VelvetGram start
+                int logoCircleColor = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                        ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                        : ThemeColors.TELEGRAM_COLOR;
+                paint.setColor(logoCircleColor);
+                // VelvetGram end
                 int size = dp(ICON_HEIGHT_DP);
                 Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
                 Canvas c = new Canvas(bm);

@@ -752,10 +752,14 @@ public class MessageDrawable extends Drawable {
             rad = heightHalf;
         }
         if (isOut) {
+            // VelvetGram start
+            final boolean velvetTailless = org.telegram.messenger.velvet.VelvetConfig.taillessBubbles
+                    && currentType != TYPE_MEDIA && currentType != TYPE_PREVIEW;
+            // VelvetGram end
             // LEFT-BOTTOM <- RIGHT-BOTTOM
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                 int radToUse = botButtonsBottom ? nearRad : rad;
-                if (currentType == TYPE_MEDIA) {
+                if (currentType == TYPE_MEDIA || velvetTailless) {
                     path.moveTo(bounds.right - dp(8) - radToUse, bounds.bottom - padding);
                 } else {
                     path.moveTo(bounds.right - dp(2.6f), bounds.bottom - padding);
@@ -805,6 +809,17 @@ public class MessageDrawable extends Drawable {
                 } else {
                     path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
                 }
+            } else if (velvetTailless) {
+                // VelvetGram start
+                if (drawFullBubble || customPaint || drawFullBottom) {
+                    int radToUse = isBottomNear || botButtonsBottom ? nearRad : rad;
+                    path.lineTo(bounds.right - dp(8), bounds.bottom - padding - radToUse);
+                    rect.set(bounds.right - dp(8) - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - dp(8), bounds.bottom - padding);
+                    path.arcTo(rect, 0, 90, false);
+                } else {
+                    path.lineTo(bounds.right - dp(8), top - topY + currentBackgroundHeight);
+                }
+                // VelvetGram end
             } else {
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                     path.lineTo(bounds.right - dp(8), bounds.bottom - padding - smallRad - dp(3));
@@ -815,10 +830,14 @@ public class MessageDrawable extends Drawable {
                 }
             }
         } else {
+            // VelvetGram start
+            final boolean velvetTailless = org.telegram.messenger.velvet.VelvetConfig.taillessBubbles
+                    && currentType != TYPE_MEDIA && currentType != TYPE_PREVIEW;
+            // VelvetGram end
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                 int radToUse = botButtonsBottom ? nearRad : rad;
 
-                if (currentType == TYPE_MEDIA) {
+                if (currentType == TYPE_MEDIA || velvetTailless) {
                     path.moveTo(bounds.left + dp(8) + radToUse, bounds.bottom - padding);
                 } else {
                     path.moveTo(bounds.left + dp(2.6f), bounds.bottom - padding);
@@ -862,6 +881,17 @@ public class MessageDrawable extends Drawable {
                 } else {
                     path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
                 }
+            } else if (velvetTailless) {
+                // VelvetGram start
+                if (drawFullBubble || customPaint || drawFullBottom) {
+                    int radToUse = isBottomNear || botButtonsBottom ? nearRad : rad;
+                    path.lineTo(bounds.left + dp(8), bounds.bottom - padding - radToUse);
+                    rect.set(bounds.left + dp(8), bounds.bottom - padding - radToUse * 2, bounds.left + dp(8) + radToUse * 2, bounds.bottom - padding);
+                    path.arcTo(rect, 180, -90, false);
+                } else {
+                    path.lineTo(bounds.left + dp(8), top - topY + currentBackgroundHeight);
+                }
+                // VelvetGram end
             } else {
                 if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                     path.lineTo(bounds.left + dp(8), bounds.bottom - padding - smallRad - dp(3));
@@ -941,22 +971,26 @@ public class MessageDrawable extends Drawable {
         boolean lastTopNear;
         boolean lastBottomNear;
         boolean lastBotButtons;
+        boolean lastTailless;
         int lastType = -1;
         int lastRad = -1;
 
         public boolean invalidatePath(Rect bounds, boolean drawFullBottom, boolean drawFullTop,
                 boolean isOut, boolean topNear, boolean bottomNear, boolean botButtons, int type, int rad) {
+            boolean tailless = org.telegram.messenger.velvet.VelvetConfig.taillessBubbles;
             boolean invalidate = invalidatePath(bounds, drawFullBottom, drawFullTop)
                     || lastIsOut != isOut
                     || lastTopNear != topNear
                     || lastBottomNear != bottomNear
                     || lastBotButtons != botButtons
+                    || lastTailless != tailless
                     || lastType != type
                     || lastRad != rad;
             lastIsOut = isOut;
             lastTopNear = topNear;
             lastBottomNear = bottomNear;
             lastBotButtons = botButtons;
+            lastTailless = tailless;
             lastType = type;
             lastRad = rad;
             return invalidate;

@@ -291,7 +291,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private static final boolean TMP_DISABLE_TOPICS_TWO_COLUMNS = false;
 
-    public static final int MAIN_TABS_HEIGHT = 56;
+    // VelvetGram start
+    public static final int MAIN_TABS_HEIGHT = 58;
+    // VelvetGram end
     public static final int MAIN_TABS_MARGIN = 8;
     public static final int MAIN_TABS_HEIGHT_WITH_MARGINS = MAIN_TABS_HEIGHT + MAIN_TABS_MARGIN * 2;
     public static final int FILTER_TABS_HEIGHT = 36;
@@ -511,17 +513,49 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem speedItem;
     // VelvetGram start
     private ActionBarMenuItem velvetGhostItem;
+    private ActionBarMenuItem velvetStoryItem;
 
     private void updateVelvetGhostIcon() {
         if (velvetGhostItem == null || velvetGhostItem.getIconView() == null) {
             return;
         }
         boolean active = org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled;
-        int color = active
-                ? getThemedColor(Theme.key_chats_actionBackground)
-                : Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.58f);
-        velvetGhostItem.getIconView().setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
-        velvetGhostItem.setAlpha(active ? 1.0f : 0.85f);
+        boolean isDark = Theme.isCurrentThemeDark();
+        int accent = getThemedColor(Theme.key_chats_actionBackground);
+        int iconColor = active
+                ? accent
+                : Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.72f);
+        velvetGhostItem.getIconView().setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+        velvetGhostItem.setAlpha(active ? 1.0f : 0.90f);
+
+        android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+        pillBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        if (active) {
+            int activeFill = isDark
+                    ? org.telegram.messenger.velvet.VelvetColorMath.withAlpha(accent, 42)
+                    : org.telegram.messenger.velvet.VelvetColorMath.withAlpha(accent, 34);
+            int activeStroke = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(accent, isDark ? 175 : 155);
+            pillBg.setColor(activeFill);
+            pillBg.setStroke(dp(1.2f), activeStroke);
+        } else {
+            pillBg.setColor(isDark ? 0x1AFFFFFF : 0x14000000);
+            pillBg.setStroke(dp(0.85f), isDark ? 0x30FFFFFF : 0x24000000);
+        }
+        velvetGhostItem.setBackground(pillBg);
+    }
+
+    private void updateVelvetStoryButtonStyle() {
+        if (velvetStoryItem == null || velvetStoryItem.getIconView() == null) {
+            return;
+        }
+        boolean isDark = Theme.isCurrentThemeDark();
+        int iconColor = Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.80f);
+        velvetStoryItem.getIconView().setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+        android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+        pillBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        pillBg.setColor(isDark ? 0x1AFFFFFF : 0x14000000);
+        pillBg.setStroke(dp(0.85f), isDark ? 0x30FFFFFF : 0x24000000);
+        velvetStoryItem.setBackground(pillBg);
     }
     // VelvetGram end
     public static boolean switchingTheme;
@@ -3236,28 +3270,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             speedItem.setOnClickListener(v -> showDialog(new PremiumFeatureBottomSheet(DialogsActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_DOWNLOAD_SPEED, true)));
 
             fragmentSearchField.addAdditionalIcon(speedItem);
-            // VelvetGram start
-            velvetGhostItem = menu.addItem(-48, R.drawable.msg_stories_stealth);
-            AndroidUtilities.removeFromParent(velvetGhostItem);
-            velvetGhostItem.setContentDescription(getString(R.string.VelvetGhostTitle));
-            velvetGhostItem.setOnClickListener(v -> {
-                boolean enabled = org.telegram.messenger.velvet.VelvetGhostEngine.toggleGhostMode(currentAccount);
-                updateVelvetGhostIcon();
-                BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(
-                        R.drawable.msg_stories_stealth,
-                        getString(enabled ? R.string.VelvetGhostToastOn : R.string.VelvetGhostToastOff)
-                ).show();
-            });
-            velvetGhostItem.setOnLongClickListener(v -> {
-                presentFragment(new org.telegram.ui.velvet.VelvetGhostActivity());
-                return true;
-            });
-            fragmentSearchField.addAdditionalIcon(velvetGhostItem);
-            // VelvetGram end
             fragmentSearchField.updateColors();
-            // VelvetGram start
-            updateVelvetGhostIcon();
-            // VelvetGram end
         }
 
         fragmentSearchField.setCloseButtonOnClickListener(() -> {
@@ -3400,6 +3413,35 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         fragmentSearchFieldWatcher.setDoNotCloseAfterFieldEmpty();
 
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT) {
+            // VelvetGram start
+            if (!onlySelect && folderId == 0 && communityId == 0) {
+                velvetStoryItem = menu.addItem(-49, R.drawable.outline_fab_story_24);
+                velvetStoryItem.setContentDescription(getString(R.string.StoryPrivacyButtonPost));
+                velvetStoryItem.setLayoutParams(LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+                velvetStoryItem.setOnClickListener(v -> openStoriesRecorder());
+                updateVelvetStoryButtonStyle();
+                if (org.telegram.messenger.velvet.VelvetConfig.hideStories || !getMessagesController().storiesEnabled()) {
+                    velvetStoryItem.setVisibility(View.GONE);
+                }
+
+                velvetGhostItem = menu.addItem(-48, R.drawable.msg_stories_stealth);
+                velvetGhostItem.setContentDescription(getString(R.string.VelvetGhostTitle));
+                velvetGhostItem.setLayoutParams(LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+                velvetGhostItem.setOnClickListener(v -> {
+                    boolean enabled = org.telegram.messenger.velvet.VelvetGhostEngine.toggleGhostMode(currentAccount);
+                    updateVelvetGhostIcon();
+                    BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(
+                            R.drawable.msg_stories_stealth,
+                            getString(enabled ? R.string.VelvetGhostToastOn : R.string.VelvetGhostToastOff)
+                    ).show();
+                });
+                velvetGhostItem.setOnLongClickListener(v -> {
+                    presentFragment(new org.telegram.ui.velvet.VelvetGhostActivity());
+                    return true;
+                });
+                updateVelvetGhostIcon();
+            }
+            // VelvetGram end
             optionsItem = menu.addItem(4, R.drawable.ic_ab_other);
             optionsItem.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
             optionsItem.setOnClickListener(v -> {
@@ -3474,14 +3516,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(null, dp(26));
                 statusDrawable.center = true;
-                logoDrawable = context.getResources().getDrawable(R.drawable.telegram_logo_2).mutate();
-                logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
-                // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
-                // theme hook only recolors when the color differs from the last one applied
-                logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
-                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // VelvetGram start
+                logoDrawable = null;
+                SpannableStringBuilder ssb = new SpannableStringBuilder("VelvetGram");
+                ssb.setSpan(new org.telegram.ui.Components.TypefaceSpan(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM)), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 actionBar.setTitle(ssb, statusDrawable);
+                // VelvetGram end
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -4702,9 +4742,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);
         floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());
         contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+            floatingButtonStories.setButtonVisible(false, false);
+            floatingButtonStories.setVisibility(View.GONE);
+        }
+        // VelvetGram end
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
-        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        // VelvetGram start
+        contentView.addView(floatingButton3, org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                ? LayoutHelper.createFrame(54, 54, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM, 20, 0, 20, 14)
+                : FragmentFloatingButton.createDefaultLayoutParams());
+        floatingButton3.setOnLongClickListener(v -> {
+            if (!onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && getMessagesController().storiesEnabled()) {
+                openStoriesRecorder();
+                return true;
+            }
+            return false;
+        });
+        // VelvetGram end
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -7048,6 +7105,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         super.onResume();
         // VelvetGram start
         updateVelvetGhostIcon();
+        updateVelvetStoryButtonStyle();
         // VelvetGram end
         listViewTick();
         if (dialogStoriesCell != null) {
@@ -8906,7 +8964,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setButtonVisible(isVisible, animated);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setButtonVisible(isVisible, animated);
+            // VelvetGram start
+            boolean showSubStoryFab = isVisible && !org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            floatingButtonStories.setButtonVisible(showSubStoryFab, animated);
+            // VelvetGram end
         }
     }
 
@@ -14064,6 +14125,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
+        // VelvetGram start
+        if (velvetGhostItem != null) {
+            FragmentFloatingButton.setAnimatedVisibility(velvetGhostItem, factor);
+        }
+        if (velvetStoryItem != null) {
+            boolean allowStory = !org.telegram.messenger.velvet.VelvetConfig.hideStories && getMessagesController().storiesEnabled();
+            FragmentFloatingButton.setAnimatedVisibility(velvetStoryItem, allowStory ? factor : 0f);
+        }
+        // VelvetGram end
     }
 
     private void checkUi_itemPasscodeVisibility() {

@@ -28,7 +28,9 @@ public class BlurredBackgroundProviderImpl {
             })
             .setStrokeColorTop(0x11000000, 0x06FFFFFF)
             .setStrokeColorBottom(0x20000000, 0x11FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
+            // VelvetGram start
+            .setShadowColor(0x20000000, 0x70000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
@@ -44,7 +46,9 @@ public class BlurredBackgroundProviderImpl {
             })
             .setStrokeColorTop(0x11000000, 0x06FFFFFF)
             .setStrokeColorBottom(0x20000000, 0x11FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
+            // VelvetGram start
+            .setShadowColor(0x20000000, 0x55000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
@@ -61,7 +65,9 @@ public class BlurredBackgroundProviderImpl {
             })
             .setStrokeColorTop(0x11000000, 0x06FFFFFF)
             .setStrokeColorBottom(0x20000000, 0x11FFFFFF)
-            .setShadowColor(0x20000000, 0x04FFFFFF)
+            // VelvetGram start
+            .setShadowColor(0x20000000, 0x55000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(1.75f), 0, dpf2(0.6f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();
@@ -119,9 +125,15 @@ public class BlurredBackgroundProviderImpl {
                     }
                     return Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground), isDark ? 0.85f : 0.825f);
                 })
-                .setStrokeColorTop(0x44FFFFFF, 0)
-                .setStrokeColorBottom(0x22FFFFFF, 0)
-                .setShadowColor(0x38000000, 0)
+                // VelvetGram start
+                .setStrokeColorTop(0x44FFFFFF, 0x28FFFFFF)
+                // VelvetGram end
+                // VelvetGram start
+                .setStrokeColorBottom(0x22FFFFFF, 0x14FFFFFF)
+                // VelvetGram end
+                // VelvetGram start
+                .setShadowColor(0x38000000, 0x70000000)
+                // VelvetGram end
                 .setShadowLayer(dpf2(3.5f), 0, 0)
                 .setStrokeWidth(dpf2(2 / 3f), dpf2(2 / 3f))
                 .build();
@@ -131,9 +143,15 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) ->
                 Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r), isDark ? 0.85f : 0.825f))
-            .setStrokeColorTop(0x44FFFFFF, 0)
-            .setStrokeColorBottom(0x22FFFFFF, 0)
-            .setShadowColor(0x26000000, 0)
+            // VelvetGram start
+            .setStrokeColorTop(0x44FFFFFF, 0x28FFFFFF)
+            // VelvetGram end
+            // VelvetGram start
+            .setStrokeColorBottom(0x22FFFFFF, 0x14FFFFFF)
+            // VelvetGram end
+            // VelvetGram start
+            .setShadowColor(0x26000000, 0x70000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(4f), 0, 0)
             .setStrokeWidth(dpf2(2 / 3f), dpf2(2 / 3f))
             .build();
@@ -148,7 +166,9 @@ public class BlurredBackgroundProviderImpl {
                 })
                 .setStrokeColorTop(0x17000000, 0x17FFFFFF)
                 .setStrokeColorBottom(0x17000000, 0x17FFFFFF)
-                .setShadowColor(0x11000000, 0x04FFFFFF)
+                // VelvetGram start
+                .setShadowColor(0x11000000, 0x55000000)
+                // VelvetGram end
                 .setShadowLayer(dpf2(2), 0, dpf2(1 / 3f))
                 .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
                 .build();
@@ -177,7 +197,9 @@ public class BlurredBackgroundProviderImpl {
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
-                .setShadowColor(0x20000000, 0)
+                // VelvetGram start
+                .setShadowColor(0x20000000, 0x55000000)
+                // VelvetGram end
                 //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
                 .setStrokeWidth(dpf2(0.5f), dpf2(0.5f))
                 .build();
@@ -238,7 +260,9 @@ public class BlurredBackgroundProviderImpl {
                 })
                 .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
                 .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
-                .setShadowColor(0x20000000, 0)
+                // VelvetGram start
+                .setShadowColor(0x20000000, 0x55000000)
+                // VelvetGram end
                 //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
                 .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
                 .build();
@@ -260,7 +284,9 @@ public class BlurredBackgroundProviderImpl {
             })
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
-            .setShadowColor(0x16333333, 0)
+            // VelvetGram start
+            .setShadowColor(0x16333333, 0x55000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(24 / 3f), 0, dpf2(7f / 3f))
             .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
             .build();
@@ -272,7 +298,9 @@ public class BlurredBackgroundProviderImpl {
             .setBackgroundColor((r, isDark) -> Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), isDark ? 0.82f : 0.78f))
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0, 0)
-            .setShadowColor(0x16333333, 0)
+            // VelvetGram start
+            .setShadowColor(0x16333333, 0x55000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(24 / 3f), 0, -dpf2(2f / 3f))
             .setStrokeWidth(dpf2(0.55f), 0)
             .build();
@@ -323,7 +351,12 @@ public class BlurredBackgroundProviderImpl {
             //.setStrokeColorTop(0xFFFFFFFF, 0x28FFFFFF)
             //.setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
             //.setShadowColor(0x20000000, 0)
-            //.setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
+            // VelvetGram start
+            .setStrokeColorTop(0x34FFFFFF, 0x28FFFFFF)
+            .setStrokeColorBottom(0x16FFFFFF, 0x14FFFFFF)
+            .setShadowColor(0x28000000, 0x70000000)
+            .setShadowLayer(dpf2(10 / 3f), 0, dpf2(2 / 3f))
+            // VelvetGram end
             .setStrokeWidth(dpf2(0.5f), dpf2(0.5f))
             .build();
     }
@@ -394,7 +427,9 @@ public class BlurredBackgroundProviderImpl {
                 Theme.multAlpha(Theme.getColor(Theme.key_dialogBackground, r), 0.78f))
             .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
             .setStrokeColorBottom(0, 0x20FFFFFF)
-            .setShadowColor(0x48000000, 0x04FFFFFF)
+            // VelvetGram start
+            .setShadowColor(0x48000000, 0x55000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(2 / 3f), 0, 0)
             .setStrokeWidth(dpf2(0.67f), dpf2(0.67f))
             .build();
@@ -404,7 +439,9 @@ public class BlurredBackgroundProviderImpl {
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setStrokeColorTop(0, 0x28FFFFFF)
             .setStrokeColorBottom(0, 0x14FFFFFF)
-            .setShadowColor(0x30000000, 0x04FFFFFF)
+            // VelvetGram start
+            .setShadowColor(0x30000000, 0x55000000)
+            // VelvetGram end
             .setShadowLayer(dpf2(12 / 3f), 0, dpf2(1 / 3f))
             .setStrokeWidth(dpf2(0.4f), dpf2(0.4f))
             .build();

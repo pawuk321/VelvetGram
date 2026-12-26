@@ -306,6 +306,14 @@ public class SizeNotifierFrameLayout extends FrameLayout implements Theme.Colora
                     AndroidUtilities.runOnUIThread(staticChangedListener);
                 }
             }
+            // VelvetGram start
+            if (Theme.isCurrentThemeDark()
+                    && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled
+                    && org.telegram.messenger.velvet.VelvetConfig.chatMicroMesh
+                    && org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawAmoledMicroMesh(canvas, getWidth(), getHeight());
+            }
+            // VelvetGram end
             if (themeAnimationValue != 1f) {
                 backgroundView.invalidate();
             }

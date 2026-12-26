@@ -1400,6 +1400,24 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                             dp(14),
                             containerView.getAlpha()
                     );
+                    if (!isFullscreen && sheetRight - sheetLeft > dp(96)) {
+                        float handleW = dp(36);
+                        float handleH = dp(4);
+                        float cx = (sheetLeft + sheetRight) * 0.5f;
+                        float topY = sheetTop + dp(7);
+                        int handleColor = Theme.isCurrentThemeDark() ? 0x3AFFFFFF : 0x2A000000;
+                        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                                canvas,
+                                cx - handleW * 0.5f,
+                                topY,
+                                cx + handleW * 0.5f,
+                                topY + handleH,
+                                handleH * 0.5f,
+                                handleColor,
+                                Theme.isCurrentThemeDark(),
+                                0.35f * containerView.getAlpha()
+                        );
+                    }
                 }
                 // VelvetGram end
                 mainContainerDispatchDraw(canvas);

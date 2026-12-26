@@ -183,6 +183,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private TextView titleView;
     private TextView subtitleView;
     private TextView versionView;
+    // VelvetGram start
+    private org.telegram.ui.velvet.VelvetSettingsBentoView velvetBentoView;
+    // VelvetGram end
     public boolean hasMainTabs;
 
     private View navigationBar;
@@ -562,6 +565,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             lastNavigationBarColor = navigationBarColor;
             navigationBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.multAlpha(navigationBarColor, 0.0f), navigationBarColor }));
         }
+        // VelvetGram start
+        if (velvetBentoView != null) {
+            velvetBentoView.updateColors();
+        }
+        // VelvetGram end
 
         listView.invalidate();
     }
@@ -619,6 +627,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         super.onResume();
         // VelvetGram start
         setInfo();
+        if (velvetBentoView != null) {
+            velvetBentoView.updateColors();
+        }
         // VelvetGram end
         if (listView.adapter != null) {
             listView.adapter.update(false);
@@ -807,11 +818,38 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         // VelvetGram start
-        items.add(UItem.asHeader(getString(R.string.VelvetHubHeader)));
-        items.add(SettingCell.Factory.of(100, 0xFF9C4DFF, 0xFF5E35B1, R.drawable.settings_chat, getString(R.string.VelvetDesignTitle), getString(R.string.VelvetDesignSubtitle)));
-        items.add(SettingCell.Factory.of(101, 0xFF6366F1, 0xFF3730A3, R.drawable.msg_stories_stealth, getString(R.string.VelvetGhostTitle), getString(org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled ? R.string.VelvetGhostSubtitleOn : R.string.VelvetGhostSubtitleOff)));
-        items.add(SettingCell.Factory.of(102, 0xFFEC4899, 0xFF9D174D, R.drawable.settings_premium, getString(R.string.VelvetFeaturesTitle), getString(R.string.VelvetFeaturesSubtitle)));
-        items.add(UItem.asShadow(null));
+        if (velvetBentoView == null && getContext() != null) {
+            velvetBentoView = new org.telegram.ui.velvet.VelvetSettingsBentoView(getContext(), new org.telegram.ui.velvet.VelvetSettingsBentoView.Callbacks() {
+                @Override
+                public void onOpenDesign() {
+                    presentSettingFragment(new org.telegram.ui.velvet.VelvetDesignActivity());
+                }
+
+                @Override
+                public void onOpenGhost() {
+                    presentSettingFragment(new org.telegram.ui.velvet.VelvetGhostActivity());
+                }
+
+                @Override
+                public void onOpenFeatures() {
+                    presentSettingFragment(new org.telegram.ui.velvet.VelvetFeaturesActivity());
+                }
+
+                @Override
+                public void onToggleGhost() {
+                    boolean enabled = org.telegram.messenger.velvet.VelvetGhostEngine.toggleGhostMode(currentAccount);
+                    BulletinFactory.of(SettingsActivity.this).createSimpleBulletin(
+                            R.drawable.msg_stories_stealth,
+                            getString(enabled ? R.string.VelvetGhostToastOn : R.string.VelvetGhostToastOff)
+                    ).show();
+                }
+            });
+            velvetBentoView.setTag(RecyclerListView.TAG_NOT_SECTION);
+        }
+        if (velvetBentoView != null) {
+            velvetBentoView.updateColors();
+            items.add(UItem.asCustom(velvetBentoView));
+        }
         // VelvetGram end
 
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
@@ -1069,7 +1107,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     }
                     break;
             }
-            return formatString(R.string.TelegramVersion, String.format(Locale.US, "v%s (%d)\n%s", pInfo.versionName, code, abi));
+            // VelvetGram start
+            return String.format(Locale.US, "VelvetGram v%s (%d)\n%s", pInfo.versionName, code, abi);
+            // VelvetGram end
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -1318,7 +1358,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iconLayout.addView(iconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+            // VelvetGram start
+            int iconInnerSize = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() ? 20 : 24;
+            int iconBoxSize = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() ? 32 : 28;
+            iconLayout.addView(iconView, LayoutHelper.createFrame(iconInnerSize, iconInnerSize, Gravity.CENTER));
+            // VelvetGram end
 
             textLayout = new LinearLayout(context);
             textLayout.setOrientation(VERTICAL);
@@ -1336,10 +1380,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             if (LocaleController.isRTL) {
                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
                 addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, mini ? 12 : 18, 0));
-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 18, 0));
+                addView(iconLayout, LayoutHelper.createLinear(iconBoxSize, iconBoxSize, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 16, 0));
             } else {
-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 18, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 18, 0, 20, 0));
+                addView(iconLayout, LayoutHelper.createLinear(iconBoxSize, iconBoxSize, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 16, 0, 0, 0));
+                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 16, 0, 20, 0));
                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
             }
             updateColors();
@@ -1351,6 +1395,25 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
             iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && hasBackground) {
+                boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+                int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                        ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                        : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
+                int glyphColor;
+                if (org.telegram.messenger.velvet.VelvetColorMath.isMonochrome(accent)) {
+                    glyphColor = isDark ? 0xFFE8ECF4 : 0xFF1A1D28;
+                } else {
+                    glyphColor = isDark
+                            ? org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFF1F5F9, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.34f)
+                            : org.telegram.messenger.velvet.VelvetColorMath.blend(0xFF1A1D28, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.42f);
+                }
+                iconView.setColorFilter(new PorterDuffColorFilter(glyphColor, PorterDuff.Mode.SRC_IN));
+            } else {
+                iconView.clearColorFilter();
+            }
+            // VelvetGram end
         }
         @Override
         public void addColorKeys(HashSet<Integer> colors) {
@@ -1418,10 +1481,44 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void draw(@NonNull Canvas canvas) {
+                // VelvetGram start
+                if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && gradient != null) {
+                    AndroidUtilities.rectTmp.set(getBounds());
+                    boolean isDark = Theme.isCurrentThemeDark();
+                    boolean amoled = isDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;
+                    int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                            ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
+                            : Theme.getColor(Theme.key_chats_actionBackground);
+                    int baseFill = amoled ? 0xFF161923 : (isDark ? 0xFF1D202C : 0xFFE9EDF5);
+                    int badgeFill = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                            org.telegram.messenger.velvet.VelvetColorMath.blend(
+                                    baseFill,
+                                    org.telegram.messenger.velvet.VelvetColorMath.opaque(accent),
+                                    org.telegram.messenger.velvet.VelvetColorMath.isMonochrome(accent) ? 0.04f : 0.12f),
+                            isDark ? 210 : 228);
+                    org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                            canvas,
+                            AndroidUtilities.rectTmp.left,
+                            AndroidUtilities.rectTmp.top,
+                            AndroidUtilities.rectTmp.right,
+                            AndroidUtilities.rectTmp.bottom,
+                            dp(11),
+                            badgeFill,
+                            isDark,
+                            0.85f
+                    );
+                    return;
+                }
+                // VelvetGram end
                 final float r = dp(10);
                 AndroidUtilities.rectTmp.set(getBounds());
                 matrix.reset();
                 matrix.postTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
+                // VelvetGram start
+                if (gradient != null) {
+                    gradient.setLocalMatrix(matrix);
+                }
+                // VelvetGram end
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
 
                 if (border) {
@@ -1429,6 +1526,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     strokePaint.setStrokeWidth(sw);
                     matrix.reset();
                     matrix.postTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
+                    // VelvetGram start
+                    if (strokeGradient != null) {
+                        strokeGradient.setLocalMatrix(matrix);
+                    }
+                    // VelvetGram end
                     AndroidUtilities.rectTmp.inset(sw / 2.0f, sw / 2.0f);
                     canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, strokePaint);
                 }

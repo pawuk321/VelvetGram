@@ -243,12 +243,18 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         checkVisualWidth();
+        // VelvetGram start
+        syncVelvetLensLayout();
+        // VelvetGram end
     }
 
     @Override
     protected void onItemsChanged() {
         super.onItemsChanged();
         checkVisualWidth();
+        // VelvetGram start
+        syncVelvetLensLayout();
+        // VelvetGram end
     }
 
     private void checkVisualWidth() {
@@ -270,10 +276,145 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
             if (child instanceof GlassTabView) {
+                // VelvetGram start
+                boolean useContinuousLens = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+                if (useContinuousLens) {
+                    ((GlassTabView) child).setSkipDrawSelector(true);
+                }
+                // VelvetGram end
                 ((GlassTabView) child).setSelected(child == tab, animated);
             }
         }
+        // VelvetGram start
+        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && tab != null && tab.getWidth() > 0) {
+            animateVelvetLensToTab(tab, animated);
+        }
+        // VelvetGram end
     }
+
+    // VelvetGram start
+    private float velvetLensCenterX = -1f;
+    private float velvetLensWidth = 0f;
+    private float velvetLensVelocityStretch = 0f;
+    private float velvetLastLensCenterX = -1f;
+    private boolean velvetLensInitialized = false;
+
+    private final SpringAnimation velvetLensSpringX = new SpringAnimation(this, new FloatPropertyCompat<MainTabsLayout>("velvetLensCenterX") {
+        @Override
+        public float getValue(MainTabsLayout object) {
+            return object.velvetLensCenterX;
+        }
+
+        @Override
+        public void setValue(MainTabsLayout object, float value) {
+            if (object.velvetLastLensCenterX >= 0f) {
+                float delta = Math.abs(value - object.velvetLastLensCenterX);
+                object.velvetLensVelocityStretch = Math.min(dp(8), delta * 0.45f);
+            }
+            object.velvetLastLensCenterX = value;
+            object.velvetLensCenterX = value;
+            object.invalidate();
+        }
+    });
+
+    private final SpringAnimation velvetLensSpringW = new SpringAnimation(this, new FloatPropertyCompat<MainTabsLayout>("velvetLensWidth") {
+        @Override
+        public float getValue(MainTabsLayout object) {
+            return object.velvetLensWidth;
+        }
+
+        @Override
+        public void setValue(MainTabsLayout object, float value) {
+            object.velvetLensWidth = value;
+            object.invalidate();
+        }
+    });
+
+    {
+        velvetLensSpringX.setSpring(new SpringForce(0f)
+                .setStiffness(420f)
+                .setDampingRatio(0.74f));
+        velvetLensSpringX.addEndListener((anim, canceled, value, velocity) -> {
+            velvetLensVelocityStretch = 0f;
+            invalidate();
+        });
+        velvetLensSpringW.setSpring(new SpringForce(0f)
+                .setStiffness(420f)
+                .setDampingRatio(0.78f));
+    }
+
+    private void syncVelvetLensLayout() {
+        if (!org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+            return;
+        }
+        View selected = findSelectedTab();
+        if (selected != null && selected.getWidth() > 0) {
+            for (int a = 0, N = getChildCount(); a < N; a++) {
+                View child = getChildAt(a);
+                if (child instanceof GlassTabView) {
+                    ((GlassTabView) child).setSkipDrawSelector(true);
+                }
+            }
+            if (!velvetLensInitialized || (!velvetLensSpringX.isRunning() && !drawCustomSelector)) {
+                animateVelvetLensToTab(selected, false);
+            }
+        }
+    }
+
+    private void animateVelvetLensToTab(View tab, boolean animated) {
+        float targetCx = tab.getX() + tab.getWidth() * 0.5f;
+        float targetW = tab.getWidth();
+        if (targetW <= 0f) {
+            return;
+        }
+        if (!velvetLensInitialized || !animated || !org.telegram.messenger.velvet.VelvetAnimationEngine.isEnabled()) {
+            velvetLensSpringX.cancel();
+            velvetLensSpringW.cancel();
+            velvetLensCenterX = targetCx;
+            velvetLastLensCenterX = targetCx;
+            velvetLensWidth = targetW;
+            velvetLensVelocityStretch = 0f;
+            velvetLensInitialized = true;
+            invalidate();
+        } else {
+            velvetLensSpringX.setStartValue(velvetLensCenterX);
+            velvetLensSpringX.animateToFinalPosition(targetCx);
+            velvetLensSpringW.setStartValue(velvetLensWidth);
+            velvetLensSpringW.animateToFinalPosition(targetW);
+        }
+    }
+
+    private void drawVelvetGlassLens(Canvas canvas, float cx, float width, float height, boolean dragging) {
+        if (width <= dp(8) || height <= dp(8)) {
+            return;
+        }
+        boolean isDark = Theme.isCurrentThemeDark();
+        int accent = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+        int lensFill;
+        if (isDark) {
+            int base = org.telegram.messenger.velvet.VelvetColorMath.isMonochrome(accent)
+                    ? 0xFFFFFFFF
+                    : org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFFFFFFF, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.24f);
+            lensFill = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(base, dragging ? 46 : 34);
+        } else {
+            int base = org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFFFFFFF, org.telegram.messenger.velvet.VelvetColorMath.opaque(accent), 0.14f);
+            lensFill = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(base, dragging ? 196 : 168);
+        }
+        float top = (getHeight() - height) * 0.5f;
+        float halfW = width * 0.5f;
+        org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                canvas,
+                cx - halfW,
+                top,
+                cx + halfW,
+                top + height,
+                height * 0.5f,
+                lensFill,
+                isDark,
+                dragging ? 1.15f : 0.92f
+        );
+    }
+    // VelvetGram end
 
     private View findSelectedTab() {
         for (int a = 0, N = getChildCount(); a < N; a++) {
@@ -296,6 +437,9 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     private boolean drawCustomSelector;
     private void setSkipDrawSelector(boolean skipDrawSelector) {
         drawCustomSelector = skipDrawSelector;
+        // VelvetGram start
+        boolean useContinuousLens = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+        // VelvetGram end
         if (drawCustomSelector) {
             selectorPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider), 0.09f));
         }
@@ -306,9 +450,23 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
             }
 
             if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setSkipDrawSelector(skipDrawSelector);
+                // VelvetGram start
+                ((GlassTabView) child).setSkipDrawSelector(skipDrawSelector || useContinuousLens);
+                // VelvetGram end
             }
         }
+        // VelvetGram start
+        if (!skipDrawSelector && useContinuousLens) {
+            View selected = findSelectedTab();
+            if (selected != null && selected.getWidth() > 0) {
+                velvetLensCenterX = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+                velvetLastLensCenterX = velvetLensCenterX;
+                velvetLensWidth = Math.max(dp(24), getInterpolatedWidthByX(velvetLensCenterX, this));
+                velvetLensInitialized = true;
+                animateVelvetLensToTab(selected, true);
+            }
+        }
+        // VelvetGram end
         invalidate();
     }
 
@@ -320,16 +478,32 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        // VelvetGram start
+        boolean useContinuousLens = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
         if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
 
-            canvas.drawRoundRect(
-                    x - sWidth / 2f, (getHeight() - sHeight) / 2f,
-                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
-                    sHeight / 2f, sHeight / 2f, selectorPaint);
+            if (useContinuousLens) {
+                float dragStretch = Math.min(dp(8), Math.abs(animatedLongSelectedViewOffsetX) * 0.14f);
+                drawVelvetGlassLens(canvas, x, sWidth + dragStretch, sHeight, true);
+            } else {
+                canvas.drawRoundRect(
+                        x - sWidth / 2f, (getHeight() - sHeight) / 2f,
+                        x + sWidth / 2f, (getHeight() + sHeight) / 2f,
+                        sHeight / 2f, sHeight / 2f, selectorPaint);
+            }
+        } else if (useContinuousLens) {
+            if (!velvetLensInitialized) {
+                syncVelvetLensLayout();
+            }
+            if (velvetLensInitialized && velvetLensWidth > 0f) {
+                final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+                drawVelvetGlassLens(canvas, velvetLensCenterX, velvetLensWidth + velvetLensVelocityStretch, sHeight, false);
+            }
         }
+        // VelvetGram end
 
         super.dispatchDraw(canvas);
     }

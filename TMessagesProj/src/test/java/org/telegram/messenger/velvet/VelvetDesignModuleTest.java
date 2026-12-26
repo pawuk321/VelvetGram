@@ -437,6 +437,13 @@ public class VelvetDesignModuleTest {
         int floatingDark = VelvetColorMath.computeFloatingGlassBackground(0xD91E202C, 0xFF8B5CF6, true, false, 0.8f);
         assertTrue(VelvetColorMath.alpha(floatingDark) >= 128 && VelvetColorMath.alpha(floatingDark) <= 220);
 
+        int floatingAmoled = VelvetColorMath.computeFloatingGlassBackground(0xD91E202C, 0xFF8B5CF6, true, true, 0.8f);
+        assertTrue(VelvetColorMath.alpha(floatingAmoled) >= 148 && VelvetColorMath.alpha(floatingAmoled) <= 173);
+        // Faint overlays are not lifted to the glass floor, and dark surfaces in light themes are not whitened
+        assertTrue(VelvetColorMath.alpha(VelvetColorMath.computeFloatingGlassBackground(0x33000000, 0xFF8B5CF6, true, true, 0.8f)) <= 0x33);
+        assertTrue(VelvetColorMath.alpha(VelvetColorMath.computeFloatingGlassBackground(0x13000000, 0xFF8B5CF6, false, false, 0.8f)) <= 0x13);
+        assertEquals(0x282828, VelvetColorMath.computeFloatingGlassBackground(0xD1282828, 0xFF8B5CF6, false, false, 0.8f) & 0xFFFFFF);
+
         assertEquals(0, VelvetColorMath.computeFloatingGlassStrokeTop(0, 0xFF8B5CF6, true, 0.8f));
         assertEquals(0, VelvetColorMath.computeFloatingGlassStrokeBottom(0, true, 0.8f));
         int boostedTopDark = VelvetColorMath.computeFloatingGlassStrokeTop(0x06FFFFFF, 0xFF8B5CF6, true, 0.8f);
@@ -701,6 +708,64 @@ public class VelvetDesignModuleTest {
         assertEquals(statusDocId, ((org.telegram.tgnet.TLRPC.TL_emojiStatus) freshUser.emoji_status).document_id);
 
         VelvetConfig.clearLocalEmojiStatusMemoryCache();
+    }
+
+    @Test
+    public void proPresets_allSevenCuratedPresetsValidAndContrastVerified() {
+        int[] proPresets = new int[] {
+                VelvetConfig.PRESET_AMOLED_PEARL,
+                VelvetConfig.PRESET_VELVET_NOIR,
+                VelvetConfig.PRESET_MIDNIGHT_SAPPHIRE,
+                VelvetConfig.PRESET_EMERALD_OBSIDIAN,
+                VelvetConfig.PRESET_FROST_GLASS,
+                VelvetConfig.PRESET_MATERIAL_YOU,
+                VelvetConfig.PRESET_STOCK
+        };
+
+        for (int preset : proPresets) {
+            VelvetConfig.applyPresetValues(preset);
+            assertEquals(preset, VelvetConfig.designPreset);
+            assertEquals(VelvetConfig.bubbleRadiusDp, org.telegram.messenger.SharedConfig.bubbleRadius);
+
+            if (preset == VelvetConfig.PRESET_STOCK) {
+                assertFalse(VelvetConfig.isThemeOverrideActive());
+                assertFalse(VelvetConfig.isLiquidGlassActive());
+                continue;
+            }
+            assertTrue("Expected theme override active for preset " + preset, VelvetConfig.isThemeOverrideActive());
+            assertTrue("Expected liquid glass active for preset " + preset, VelvetConfig.isLiquidGlassActive());
+
+            boolean isLightPreset = preset == VelvetConfig.PRESET_FROST_GLASS;
+            boolean isDark = !isLightPreset;
+            boolean amoled = VelvetConfig.pureAmoledEnabled;
+            int chatBg = amoled ? 0xFF000000 : (isDark ? 0xFF07080D : 0xFFF2F4F8);
+
+            VelvetColorMath.VelvetPalette palette = VelvetColorMath.computePalette(VelvetConfig.customAccentColor, isDark, amoled);
+            int[] outStops = VelvetColorMath.computeGlassBubbleOutStops(VelvetConfig.customAccentColor, isDark, amoled, VelvetRadiusHelper.getBlurIntensityFraction());
+            int compTop = VelvetColorMath.compositeOver(outStops[0], chatBg);
+            int compBot = VelvetColorMath.compositeOver(outStops[1], chatBg);
+
+            assertTrue("Preset " + preset + " on-accent contrast too low",
+                    VelvetColorMath.contrastRatio(palette.textOnAccent, palette.accent) >= 4.2);
+            assertTrue("Preset " + preset + " bubble top contrast too low",
+                    VelvetColorMath.contrastRatio(palette.outTextColor, compTop) >= 4.5);
+            assertTrue("Preset " + preset + " bubble bottom contrast too low",
+                    VelvetColorMath.contrastRatio(palette.outTextColor, compBot) >= 4.5);
+        }
+
+        // Verify Plane 0 canvas background colors (pure #000000 AMOLED, #07080D Obsidian, #F2F4F8 Frost)
+        assertEquals(0xFF000000, VelvetGlassHelper.resolveCanvasBackgroundColor(true, true));
+        assertEquals(0xFF07080D, VelvetGlassHelper.resolveCanvasBackgroundColor(true, false));
+        assertEquals(0xFFF2F4F8, VelvetGlassHelper.resolveCanvasBackgroundColor(false, false));
+
+        // Verify Obsidian Pearl specific properties & reset defaults
+        VelvetConfig.taillessBubbles = true;
+        VelvetConfig.chatMicroMesh = false;
+        VelvetConfig.resetDefaults();
+        assertEquals(VelvetConfig.PRESET_AMOLED_PEARL, VelvetConfig.designPreset);
+        assertTrue(VelvetConfig.pureAmoledEnabled);
+        assertFalse(VelvetConfig.taillessBubbles);
+        assertTrue(VelvetConfig.chatMicroMesh);
     }
 
     private static java.util.Set<String> parseStringKeys(java.io.File xmlFile) throws Exception {

@@ -153,14 +153,29 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
         if (selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
-
-            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
             tmpRectF.set(0, 0, viewWidth, getHeight());
             final float r = Math.min(tmpRectF.width(), tmpRectF.height()) / 2f;
             final float s = lerp(0.6f, 1, selectedFactor) * MathUtils.clamp(attachScale, 0, 1);
             canvas.save();
             canvas.scale(s, s, tmpRectF.centerX(), tmpRectF.centerY());
-            canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            // VelvetGram start
+            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                boolean isDark = Theme.isCurrentThemeDark();
+                int lensFill = isDark
+                        ? org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                                org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFFFFFFF, colorSelected, 0.25f),
+                                Math.round(36 * alpha))
+                        : org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
+                                org.telegram.messenger.velvet.VelvetColorMath.blend(0xFFFFFFFF, colorSelected, 0.16f),
+                                Math.round(168 * alpha));
+                org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                        canvas, tmpRectF.left, tmpRectF.top, tmpRectF.right, tmpRectF.bottom,
+                        r, lensFill, isDark, alpha * 0.9f);
+            } else {
+                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
+                canvas.drawRoundRect(tmpRectF, r, r, paintCounterBackground);
+            }
+            // VelvetGram end
             canvas.restore();
         }
 
@@ -205,8 +220,18 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 premiumStarDrawable.setBounds(x, y, x + dp(14), y + dp(14));
                 premiumStarDrawable.draw(canvas);
             } else {
-                paintCounterBackground.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue()));
-                canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
+                // VelvetGram start
+                int badgeBg = ColorUtils.blendARGB(Theme.getColor(Theme.key_telegram_color), Theme.getColor(Theme.key_fill_RedNormal), isHasCounterErrorAnimator.getFloatValue());
+                counter.setTextColor(org.telegram.messenger.velvet.VelvetColorMath.deriveTextOnAccent(badgeBg));
+                if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+                    org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
+                            canvas, tmpRectF.left, tmpRectF.top, tmpRectF.right, tmpRectF.bottom,
+                            rInner, badgeBg, Theme.isCurrentThemeDark(), 0.72f);
+                } else {
+                    paintCounterBackground.setColor(badgeBg);
+                    canvas.drawRoundRect(tmpRectF, rInner, rInner, paintCounterBackground);
+                }
+                // VelvetGram end
                 counter.setBounds(tmpRectF);
                 counter.draw(canvas);
             }
