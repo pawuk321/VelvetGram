@@ -41,12 +41,12 @@ half4 main(in float2 fragCoord) {
 
   uv += refract_vec.xy * refract_length * refract_intensity;
   // on a small shape the edge samples past the far side: stay within the shape, whatever the grid of a downsampled node
-  float2 lo = center - size + 0.5;
-  float2 hi = center + size - 0.5;
+  // VelvetGram start
+  float2 lo = min(center - size + 0.5, center);
+  float2 hi = max(center + size - 0.5, center);
   uv = clamp(uv, lo, hi);
 
   half4 glass = img.eval(uv);
-  // VelvetGram start
   if (sd > -thickness) {
     // micro-dispersion, at most 0.55px and only inside the bevel
     float2 disp = float2(normal.xy) * 0.55;
@@ -55,10 +55,10 @@ half4 main(in float2 fragCoord) {
   }
   half4 color = srcOver(half4(foreground_color_premultiplied), glass);
 
-  // grazing-angle rim, lit from above
+  // grazing-angle rim, lit from above, premultiplied by color.a so transparent regions stay transparent
   half grazing = 1.0 - n_sin;
   half topLight = half(clamp(-p.y / max(size.y, 1.0), -1.0, 1.0));
-  half rim = grazing * grazing * grazing * (0.09 + 0.07 * topLight);
+  half rim = grazing * grazing * grazing * (0.09 + 0.07 * topLight) * color.a;
   return srcOver(half4(rim), color);
   // VelvetGram end
 }

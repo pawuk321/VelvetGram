@@ -645,17 +645,23 @@ public final class VelvetGlassHelper {
         canvas.translate(l, t);
         localRect.set(0f, 0f, w, h);
 
-        // 1. Soft hardware-accelerated ambient elevation shadow (only inside caller's shadow paddings — never a hard solid rect)
+        // 1. Soft hardware-accelerated outer ambient elevation shadow (clip interior out on API 28+
+        //    so full-opacity shadow source casts a real blurred drop shadow without muddying the translucent glass)
         if (paddings != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            int shadowColor = VelvetColorMath.withAlpha(0xFF000000, Math.round((isDark ? 112 : 48) * clampedAlpha));
+            int shadowColor = VelvetColorMath.withAlpha(0xFF000000, Math.round((isDark ? 116 : 52) * clampedAlpha));
             float shadowRadius = dp(8f);
             if (cachedPopupShadowColor != shadowColor || Math.abs(cachedPopupShadowRadius - shadowRadius) > 0.5f) {
                 cachedPopupShadowColor = shadowColor;
                 cachedPopupShadowRadius = shadowRadius;
-                popupShadowPaint.setColor(0x01000000);
+                popupShadowPaint.setColor(0xFF000000);
                 popupShadowPaint.setShadowLayer(shadowRadius, 0f, dp(2.5f), shadowColor);
             }
+            tempPath.rewind();
+            tempPath.addRoundRect(localRect, rad, rad, Path.Direction.CW);
+            canvas.save();
+            canvas.clipOutPath(tempPath);
             canvas.drawRoundRect(localRect, rad, rad, popupShadowPaint);
+            canvas.restore();
         }
 
         // 2. Translucent frosted glass fill

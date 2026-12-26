@@ -521,9 +521,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         boolean active = org.telegram.messenger.velvet.VelvetConfig.ghostModeEnabled;
         boolean isDark = Theme.isCurrentThemeDark();
-        int accent = getThemedColor(Theme.key_chats_actionBackground);
+        int rawAccent = getThemedColor(Theme.key_chats_actionBackground);
+        int readableAccent = org.telegram.messenger.velvet.VelvetColorMath.ensureReadableAccent(rawAccent, isDark);
         int iconColor = active
-                ? accent
+                ? readableAccent
                 : Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0.72f);
         velvetGhostItem.getIconView().setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         velvetGhostItem.setAlpha(active ? 1.0f : 0.90f);
@@ -532,9 +533,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         pillBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         if (active) {
             int activeFill = isDark
-                    ? org.telegram.messenger.velvet.VelvetColorMath.withAlpha(accent, 42)
-                    : org.telegram.messenger.velvet.VelvetColorMath.withAlpha(accent, 34);
-            int activeStroke = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(accent, isDark ? 175 : 155);
+                    ? org.telegram.messenger.velvet.VelvetColorMath.withAlpha(readableAccent, 42)
+                    : org.telegram.messenger.velvet.VelvetColorMath.withAlpha(readableAccent, 34);
+            int activeStroke = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(readableAccent, isDark ? 175 : 155);
             pillBg.setColor(activeFill);
             pillBg.setStroke(dp(1.2f), activeStroke);
         } else {
@@ -3417,7 +3418,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (!onlySelect && folderId == 0 && communityId == 0) {
                 velvetStoryItem = menu.addItem(-49, R.drawable.outline_fab_story_24);
                 velvetStoryItem.setContentDescription(getString(R.string.StoryPrivacyButtonPost));
-                velvetStoryItem.setLayoutParams(LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+                velvetStoryItem.setLayoutParams(LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL,
+                        LocaleController.isRTL ? 6 : 0, 0, LocaleController.isRTL ? 0 : 6, 0));
                 velvetStoryItem.setOnClickListener(v -> openStoriesRecorder());
                 updateVelvetStoryButtonStyle();
                 if (org.telegram.messenger.velvet.VelvetConfig.hideStories || !getMessagesController().storiesEnabled()) {
@@ -3426,7 +3428,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 velvetGhostItem = menu.addItem(-48, R.drawable.msg_stories_stealth);
                 velvetGhostItem.setContentDescription(getString(R.string.VelvetGhostTitle));
-                velvetGhostItem.setLayoutParams(LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+                velvetGhostItem.setLayoutParams(LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL,
+                        LocaleController.isRTL ? 6 : 0, 0, LocaleController.isRTL ? 0 : 6, 0));
                 velvetGhostItem.setOnClickListener(v -> {
                     boolean enabled = org.telegram.messenger.velvet.VelvetGhostEngine.toggleGhostMode(currentAccount);
                     updateVelvetGhostIcon();
@@ -14648,6 +14651,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     updateSearchActionBarItemsColors();
+                    // VelvetGram start
+                    updateVelvetGhostIcon();
+                    updateVelvetStoryButtonStyle();
+                    // VelvetGram end
                     if (fragmentView != null) {
                         fragmentView.invalidate();
                     }

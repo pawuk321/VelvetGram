@@ -816,7 +816,8 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                     { 0xFF1D2733, 0xFF222E3C, 0xFF2B5278, 0xFF3390EC }  // Stock
             };
             boolean isDark = Theme.isCurrentThemeDark();
-            int activeAccent = VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark);
+            int activeAccent = VelvetColorMath.ensureReadableAccent(
+                    VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark), isDark);
 
             for (int i = 0; i < presets.length; i++) {
                 final int presetId = presets[i];
@@ -859,8 +860,18 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
 
                 card.setOnClickListener(v -> {
                     VelvetConfig.applyPresetValues(presetId);
-                    persistAndApply(getContext(), true);
-                    VelvetAnimationEngine.animateSendBounce(previewView, null);
+                    VelvetConfig.saveConfig();
+                    Boolean wantDark = VelvetConfig.getPreferredDarkPolarityForPreset(presetId);
+                    if (!VelvetThemeEngine.switchThemePolarityIfNeeded(wantDark, v)) {
+                        VelvetThemeEngine.applyAndRefresh(getContext());
+                    }
+                    if (previewView != null) {
+                        previewView.invalidate();
+                        VelvetAnimationEngine.animateSendBounce(previewView, null);
+                    }
+                    if (listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
+                    }
                 });
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

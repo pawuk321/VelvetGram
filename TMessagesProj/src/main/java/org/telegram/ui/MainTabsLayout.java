@@ -273,20 +273,20 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
     public void setTabSelected(View tab, boolean animated) {
+        // VelvetGram start
+        boolean useContinuousLens = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+        // VelvetGram end
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
             if (child instanceof GlassTabView) {
                 // VelvetGram start
-                boolean useContinuousLens = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
-                if (useContinuousLens) {
-                    ((GlassTabView) child).setSkipDrawSelector(true);
-                }
+                ((GlassTabView) child).setSkipDrawSelector(useContinuousLens || drawCustomSelector);
                 // VelvetGram end
                 ((GlassTabView) child).setSelected(child == tab, animated);
             }
         }
         // VelvetGram start
-        if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && tab != null && tab.getWidth() > 0) {
+        if (useContinuousLens && tab != null && tab.getWidth() > 0) {
             animateVelvetLensToTab(tab, animated);
         }
         // VelvetGram end
@@ -344,17 +344,21 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     }
 
     private void syncVelvetLensLayout() {
-        if (!org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()) {
+        boolean useContinuousLens = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            View child = getChildAt(a);
+            if (child instanceof GlassTabView) {
+                ((GlassTabView) child).setSkipDrawSelector(useContinuousLens || drawCustomSelector);
+            }
+        }
+        if (!useContinuousLens) {
+            velvetLensInitialized = false;
+            velvetLensSpringX.cancel();
+            velvetLensSpringW.cancel();
             return;
         }
         View selected = findSelectedTab();
         if (selected != null && selected.getWidth() > 0) {
-            for (int a = 0, N = getChildCount(); a < N; a++) {
-                View child = getChildAt(a);
-                if (child instanceof GlassTabView) {
-                    ((GlassTabView) child).setSkipDrawSelector(true);
-                }
-            }
             if (!velvetLensInitialized || (!velvetLensSpringX.isRunning() && !drawCustomSelector)) {
                 animateVelvetLensToTab(selected, false);
             }
@@ -459,11 +463,14 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         if (!skipDrawSelector && useContinuousLens) {
             View selected = findSelectedTab();
             if (selected != null && selected.getWidth() > 0) {
-                velvetLensCenterX = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
-                velvetLastLensCenterX = velvetLensCenterX;
-                velvetLensWidth = Math.max(dp(24), getInterpolatedWidthByX(velvetLensCenterX, this));
-                velvetLensInitialized = true;
-                animateVelvetLensToTab(selected, true);
+                float dragX = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
+                if (dragX > 0f) {
+                    velvetLensCenterX = dragX;
+                    velvetLastLensCenterX = dragX;
+                    velvetLensWidth = Math.max(dp(24), getInterpolatedWidthByX(dragX, this));
+                    velvetLensInitialized = true;
+                }
+                animateVelvetLensToTab(selected, dragX > 0f);
             }
         }
         // VelvetGram end

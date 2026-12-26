@@ -2,6 +2,7 @@ package org.telegram.messenger.velvet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -766,6 +767,47 @@ public class VelvetDesignModuleTest {
         assertTrue(VelvetConfig.pureAmoledEnabled);
         assertFalse(VelvetConfig.taillessBubbles);
         assertTrue(VelvetConfig.chatMicroMesh);
+    }
+
+    @Test
+    public void isMonochrome_matchesHsvThresholdAcrossAllSwatchesAndEdgeColors() {
+        assertTrue(VelvetColorMath.isMonochrome(0xFF000000));
+        assertTrue(VelvetColorMath.isMonochrome(0xFFFFFFFF));
+        assertTrue(VelvetColorMath.isMonochrome(0xFFE2E8F0));
+        assertTrue(VelvetColorMath.isMonochrome(0xFF808080));
+        assertTrue(VelvetColorMath.isMonochrome(0xFF222326));  // S = 4/38 = 10.5% < 14%
+        assertFalse(VelvetColorMath.isMonochrome(0xFF202226)); // S = 6/38 = 15.8% >= 14%
+        assertFalse(VelvetColorMath.isMonochrome(0xFF8B5CF6));
+        assertFalse(VelvetColorMath.isMonochrome(0xFF38BDF8));
+        assertFalse(VelvetColorMath.isMonochrome(0xFF10B981));
+        assertFalse(VelvetColorMath.isMonochrome(0xFF3B82F6));
+        assertFalse(VelvetColorMath.isMonochrome(0xFFEC4899));
+        // Semi-transparent monochrome still evaluates RGB channels only
+        assertTrue(VelvetColorMath.isMonochrome(0x40E2E8F0));
+        assertFalse(VelvetColorMath.isMonochrome(0x4038BDF8));
+    }
+
+    @Test
+    public void presetPolarity_andLightModePearlContrast_verified() {
+        assertEquals(Boolean.FALSE, VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_FROST_GLASS));
+        assertEquals(Boolean.TRUE, VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_AMOLED_PEARL));
+        assertEquals(Boolean.TRUE, VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_VELVET_NOIR));
+        assertEquals(Boolean.TRUE, VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_MIDNIGHT_SAPPHIRE));
+        assertEquals(Boolean.TRUE, VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_EMERALD_OBSIDIAN));
+        assertNull(VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_MATERIAL_YOU));
+        assertNull(VelvetConfig.getPreferredDarkPolarityForPreset(VelvetConfig.PRESET_STOCK));
+
+        // White/Pearl accents in Light Mode must still achieve >= 3.0:1 readability on #FFFFFF
+        int readableWhiteLight = VelvetColorMath.ensureReadableAccent(0xFFFFFFFF, false);
+        int readablePearlLight = VelvetColorMath.ensureReadableAccent(0xFFE2E8F0, false);
+        assertTrue("White accent unreadable in light mode",
+                VelvetColorMath.contrastRatio(readableWhiteLight, 0xFFFFFFFF) >= 3.0);
+        assertTrue("Pearl accent unreadable in light mode",
+                VelvetColorMath.contrastRatio(readablePearlLight, 0xFFFFFFFF) >= 3.0);
+
+        // Intro emblem obsidian disc fallback for bright Pearl/White accents must exceed 15:1 against white plane
+        assertTrue(VelvetColorMath.contrastRatio(0xFFFFFFFF, 0xFFE2E8F0) < 3.0);
+        assertTrue(VelvetColorMath.contrastRatio(0xFFFFFFFF, 0xFF141722) >= 15.0);
     }
 
     private static java.util.Set<String> parseStringKeys(java.io.File xmlFile) throws Exception {

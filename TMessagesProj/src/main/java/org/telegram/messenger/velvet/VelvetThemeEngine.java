@@ -38,7 +38,7 @@ public final class VelvetThemeEngine {
 
     private static volatile OverrideTable overrideTable;
     private static volatile boolean lastBuiltDark;
-    private static volatile int lastResolvedAccent = 0xFF8B5CF6;
+    private static volatile int lastResolvedAccent = 0xFFE2E8F0;
 
     private VelvetThemeEngine() {
     }
@@ -328,6 +328,43 @@ public final class VelvetThemeEngine {
         } else {
             overrideTable = null;
         }
+    }
+
+    /**
+     * Switches Telegram's active theme polarity (Dark <-> Light) when a curated preset requests a
+     * specific polarity (e.g. {@code Frost Glass} -> Light Mode, {@code Obsidian Pearl} -> Dark Mode).
+     * Returns {@code true} if a full theme switch was triggered (which itself rebuilds Velvet colors).
+     */
+    public static boolean switchThemePolarityIfNeeded(Boolean wantDark, android.view.View anchorView) {
+        if (wantDark == null) {
+            return false;
+        }
+        try {
+            boolean currentlyDark = Theme.isCurrentThemeDark();
+            if (currentlyDark == wantDark) {
+                return false;
+            }
+            Theme.ThemeInfo target = wantDark ? Theme.getCurrentNightTheme() : Theme.getCurrentTheme();
+            if (target == null || target.isDark() != wantDark) {
+                target = Theme.getTheme(wantDark ? "Dark Blue" : "Blue");
+            }
+            if (target != null && target.isDark() == wantDark) {
+                syncBubbleRadiusToTelegramPrefs();
+                VelvetConfig.bumpRevision();
+                try {
+                    GlassEngine.invalidateVelvetGlass();
+                } catch (Throwable ignored) {
+                }
+                if (anchorView != null) {
+                    Theme.switchThemeWithReveal(target, false, -1, anchorView);
+                } else {
+                    Theme.applyTheme(target, true, wantDark);
+                }
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     /**

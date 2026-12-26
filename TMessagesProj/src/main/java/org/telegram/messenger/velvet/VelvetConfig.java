@@ -531,6 +531,26 @@ public final class VelvetConfig {
         configRevision++;
     }
 
+    /**
+     * Returns the preferred theme polarity for a curated preset:
+     * {@code Boolean.TRUE} for dark/AMOLED presets, {@code Boolean.FALSE} for Light Mode presets
+     * ({@link #PRESET_FROST_GLASS}), or {@code null} when the preset should preserve current polarity.
+     */
+    public static Boolean getPreferredDarkPolarityForPreset(int preset) {
+        switch (preset) {
+            case PRESET_FROST_GLASS:
+                return Boolean.FALSE;
+            case PRESET_AMOLED_PEARL:
+            case PRESET_VELVET_NOIR:
+            case PRESET_MIDNIGHT_SAPPHIRE:
+            case PRESET_EMERALD_OBSIDIAN:
+            case PRESET_PURE_OLED_NEON:
+                return Boolean.TRUE;
+            default:
+                return null;
+        }
+    }
+
     public static void resetDefaults() {
         applyPresetValues(PRESET_AMOLED_PEARL);
         taillessBubbles = false;

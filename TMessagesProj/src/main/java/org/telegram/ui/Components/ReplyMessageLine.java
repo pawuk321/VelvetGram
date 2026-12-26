@@ -689,17 +689,17 @@ public class ReplyMessageLine {
     public void drawBackground(Canvas canvas, RectF rect, float alpha, boolean hasQuote, boolean emojiOnly) {
         checkThemedDefault();
         if (!emojiOnly) {
-            int animatedBg = Theme.multAlpha(backgroundColorAnimated.set(backgroundColor), alpha);
             // VelvetGram start
+            int baseBg = backgroundColorAnimated.set(backgroundColor);
             if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && alpha > 0.02f) {
                 boolean isDark = Theme.isCurrentThemeDark();
                 int frostedFill = org.telegram.messenger.velvet.VelvetColorMath.withAlpha(
                         org.telegram.messenger.velvet.VelvetColorMath.blend(
-                                org.telegram.messenger.velvet.VelvetColorMath.opaque(animatedBg),
+                                org.telegram.messenger.velvet.VelvetColorMath.opaque(baseBg),
                                 isDark ? 0xFFFFFFFF : 0xFF000000,
                                 isDark ? 0.14f : 0.04f
                         ),
-                        Math.min(255, Math.round(Math.max(Color.alpha(animatedBg), isDark ? 34 : 24) * alpha))
+                        Math.min(255, Math.round(Math.max(Color.alpha(baseBg), isDark ? 34 : 24) * alpha))
                 );
                 float cornerR = Math.max(dp(10), radii[0]);
                 org.telegram.messenger.velvet.VelvetGlassHelper.drawGlassLensPill(
@@ -707,7 +707,7 @@ public class ReplyMessageLine {
                         cornerR, frostedFill, isDark, 0.56f * alpha
                 );
             } else {
-                backgroundPaint.setColor(animatedBg);
+                backgroundPaint.setColor(Theme.multAlpha(baseBg, alpha));
                 if (RadiiUtils.radiiAreSame(radii)) {
                     canvas.drawRoundRect(rect, radii[0], radii[0], backgroundPaint);
                 } else {

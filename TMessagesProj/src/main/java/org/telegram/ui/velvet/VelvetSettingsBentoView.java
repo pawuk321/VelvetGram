@@ -61,6 +61,10 @@ public class VelvetSettingsBentoView extends FrameLayout implements Theme.Colora
     private final ImageView premiumTileIcon;
     private final TextView premiumTileLabel;
 
+    private int cachedCardFill;
+    private float cachedCardRadius;
+    private boolean cachedCardDark;
+
     public VelvetSettingsBentoView(Context context, Callbacks callbacks) {
         super(context);
         this.callbacks = callbacks;
@@ -70,17 +74,7 @@ public class VelvetSettingsBentoView extends FrameLayout implements Theme.Colora
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
-                boolean isDark = Theme.isCurrentThemeDark();
-                boolean amoled = isDark && VelvetConfig.pureAmoledEnabled;
-                int accent = VelvetConfig.isThemeOverrideActive()
-                        ? VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark)
-                        : Theme.getColor(Theme.key_chats_actionBackground);
-                int fill = VelvetColorMath.computeGlassCardFill(
-                        amoled ? VelvetColorMath.COLOR_AMOLED_SURFACE : (isDark ? 0xFF161822 : 0xFFFFFFFF),
-                        accent, isDark, amoled, 0.82f
-                );
-                float r = dp(Math.min(24, Math.max(16, VelvetConfig.cardRadiusDp)));
-                VelvetGlassHelper.drawGlassLensPill(canvas, 0f, 0f, getWidth(), getHeight(), r, fill, isDark, 0.90f);
+                VelvetGlassHelper.drawGlassLensPill(canvas, 0f, 0f, getWidth(), getHeight(), cachedCardRadius, cachedCardFill, cachedCardDark, 0.90f);
             }
         };
         cardContainer.setWillNotDraw(false);
@@ -221,11 +215,20 @@ public class VelvetSettingsBentoView extends FrameLayout implements Theme.Colora
     @Override
     public void updateColors() {
         boolean isDark = Theme.isCurrentThemeDark();
+        boolean amoled = isDark && VelvetConfig.pureAmoledEnabled;
         int primaryText = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-        int accent = VelvetConfig.isThemeOverrideActive()
+        int rawAccent = VelvetConfig.isThemeOverrideActive()
                 ? VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark)
                 : Theme.getColor(Theme.key_chats_actionBackground);
+        int accent = VelvetColorMath.ensureReadableAccent(rawAccent, isDark);
         int onAccent = VelvetColorMath.deriveTextOnAccent(accent);
+
+        cachedCardDark = isDark;
+        cachedCardRadius = dp(Math.min(24, Math.max(16, VelvetConfig.cardRadiusDp)));
+        cachedCardFill = VelvetColorMath.computeGlassCardFill(
+                amoled ? VelvetColorMath.COLOR_AMOLED_SURFACE : (isDark ? 0xFF161822 : 0xFFFFFFFF),
+                accent, isDark, amoled, 0.82f
+        );
 
         brandTitle.setTextColor(primaryText);
         presetPill.setText(resolvePresetName());

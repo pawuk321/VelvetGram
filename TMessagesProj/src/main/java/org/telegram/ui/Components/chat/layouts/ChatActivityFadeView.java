@@ -137,6 +137,10 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         }
         final int y = getMeasuredHeight() - fadeZoneBottom;
         // VelvetGram start
+        if (Theme.isCompactMode(resourcesProvider)) {
+            return new LinearGradient(0, y, 0, Math.max(y + 1, getMeasuredHeight()),
+                    new int[]{none, middle, edge}, new float[]{0f, 0.18f, 1f}, Shader.TileMode.CLAMP);
+        }
         final int botEdge = ColorUtils.setAlphaComponent(overlayColor, Math.round(Color.alpha(overlayColor) * 0.48f));
         final int botMid = ColorUtils.setAlphaComponent(overlayColor, Math.round(Color.alpha(overlayColor) * 0.24f));
         return new LinearGradient(0, y, 0, Math.max(y + 1, getMeasuredHeight()),

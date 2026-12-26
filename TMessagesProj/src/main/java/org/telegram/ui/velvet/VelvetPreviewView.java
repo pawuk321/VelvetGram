@@ -88,8 +88,14 @@ public class VelvetPreviewView extends View {
     private CharSequence ellipsizedOutgoing = "";
     private CharSequence ellipsizedQuote = "";
     private CharSequence ellipsizedHint = "";
+    private CharSequence ellipsizedStatus = "";
     private int cachedLayoutW = -1;
     private int cachedLayoutH = -1;
+
+    private VelvetColorMath.VelvetPalette cachedPalette;
+    private int cachedPaletteRawAccent;
+    private boolean cachedPaletteDark;
+    private boolean cachedPaletteAmoled;
 
     private int cachedW = -1;
     private int cachedH = -1;
@@ -228,7 +234,16 @@ public class VelvetPreviewView extends View {
         int effectiveAccent = VelvetConfig.isThemeOverrideActive()
                 ? VelvetThemeEngine.resolveEffectiveAccent(getContext(), isDark)
                 : Theme.getColor(Theme.key_chats_actionBackground);
-        VelvetColorMath.VelvetPalette palette = VelvetColorMath.computePalette(effectiveAccent, isDark, amoled);
+        if (cachedPalette == null
+                || cachedPaletteRawAccent != effectiveAccent
+                || cachedPaletteDark != isDark
+                || cachedPaletteAmoled != amoled) {
+            cachedPaletteRawAccent = effectiveAccent;
+            cachedPaletteDark = isDark;
+            cachedPaletteAmoled = amoled;
+            cachedPalette = VelvetColorMath.computePalette(effectiveAccent, isDark, amoled);
+        }
+        VelvetColorMath.VelvetPalette palette = cachedPalette;
 
         int padX = dp(12);
         int padTop = dp(8);
@@ -260,6 +275,9 @@ public class VelvetPreviewView extends View {
             float avLeft = profileIslandRect.left + dp(6);
             float avTop = profileIslandRect.centerY() - avatarSize / 2f;
             avatarRect.set(avLeft, avTop, avLeft + avatarSize, avTop + avatarSize);
+
+            float subAvail = Math.max(0f, profileIslandRect.right - dp(10) - (avatarRect.right + dp(8)));
+            ellipsizedStatus = TextUtils.ellipsize(previewStatusLabel, headerSubPaint, subAvail, TextUtils.TruncateAt.END);
 
             // Incoming bubble
             float inLeft = cardRect.left + cardInnerPad;
@@ -454,9 +472,9 @@ public class VelvetPreviewView extends View {
         headerTitlePaint.setColor(isDark ? 0xFFF5F5FA : 0xFF161822);
         headerSubPaint.setColor(isDark ? 0xFF8E92A8 : 0xFF646980);
         canvas.drawText("VelvetGram", textX, profileIslandRect.centerY() - dp(1.5f), headerTitlePaint);
-        float subAvail = Math.max(0f, profileIslandRect.right - dp(10) - textX);
-        CharSequence subText = TextUtils.ellipsize(previewStatusLabel, headerSubPaint, subAvail, TextUtils.TruncateAt.END);
-        canvas.drawText(subText, 0, subText.length(), textX, profileIslandRect.centerY() + dp(9.5f), headerSubPaint);
+        if (ellipsizedStatus.length() > 0) {
+            canvas.drawText(ellipsizedStatus, 0, ellipsizedStatus.length(), textX, profileIslandRect.centerY() + dp(9.5f), headerSubPaint);
+        }
 
         canvas.drawRoundRect(menuIslandRect, pillRad, pillRad, glassFillPaint);
         canvas.drawRoundRect(menuIslandRect, pillRad, pillRad, islandRimPaint);

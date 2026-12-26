@@ -238,6 +238,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public View createView(Context context) {
+        // VelvetGram start
+        if (velvetBentoView != null) {
+            AndroidUtilities.removeFromParent(velvetBentoView);
+            velvetBentoView = null;
+        }
+        // VelvetGram end
         setHasOwnBackground(true);
         contentView = new SizeNotifierFrameLayout(context) {
             @Override
@@ -504,6 +510,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             observersGroup.removeAllObservers();
             observersGroup = null;
         }
+        // VelvetGram start
+        if (velvetBentoView != null) {
+            AndroidUtilities.removeFromParent(velvetBentoView);
+            velvetBentoView = null;
+        }
+        // VelvetGram end
     }
 
     @Override
@@ -1462,6 +1474,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private LinearGradient gradient, strokeGradient;
             private final Matrix matrix = new Matrix();
+            // VelvetGram start
+            private boolean velvetHasColor;
+            // VelvetGram end
 
             public Background() {
                 strokePaint.setStyle(Paint.Style.STROKE);
@@ -1470,6 +1485,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
 
             public void setColor(int topColor, int bottomColor) {
+                // VelvetGram start
+                velvetHasColor = topColor != 0 || bottomColor != 0;
+                // VelvetGram end
                 gradient = new LinearGradient(0, 0, 0, dp(28), new int[] { topColor, bottomColor }, new float[] { 0, 1 }, Shader.TileMode.CLAMP);
                 paint.setShader(gradient);
             }
@@ -1482,7 +1500,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void draw(@NonNull Canvas canvas) {
                 // VelvetGram start
-                if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && gradient != null) {
+                if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && velvetHasColor) {
                     AndroidUtilities.rectTmp.set(getBounds());
                     boolean isDark = Theme.isCurrentThemeDark();
                     boolean amoled = isDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;

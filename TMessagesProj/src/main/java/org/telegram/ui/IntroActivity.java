@@ -796,15 +796,26 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(v -> {
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 // VelvetGram start
-                int logoCircleColor = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
+                int rawAccent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
                         ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
                         : ThemeColors.TELEGRAM_COLOR;
+                boolean needObsidianDisc = org.telegram.messenger.velvet.VelvetColorMath.contrastRatio(0xFFFFFFFF, rawAccent) < 3.0;
+                int logoCircleColor = needObsidianDisc ? 0xFF141722 : rawAccent;
                 paint.setColor(logoCircleColor);
                 // VelvetGram end
                 int size = dp(ICON_HEIGHT_DP);
                 Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
                 Canvas c = new Canvas(bm);
                 c.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+                // VelvetGram start
+                if (needObsidianDisc) {
+                    Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    ringPaint.setStyle(Paint.Style.STROKE);
+                    ringPaint.setStrokeWidth(dp(2.5f));
+                    ringPaint.setColor(org.telegram.messenger.velvet.VelvetColorMath.withAlpha(rawAccent, 210));
+                    c.drawCircle(size / 2f, size / 2f, size / 2f - dp(1.5f), ringPaint);
+                }
+                // VelvetGram end
                 return bm;
             }, 22);
             loadTexture(telegramMaskProvider, 23);

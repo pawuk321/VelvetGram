@@ -126,11 +126,18 @@ public final class VelvetColorMath {
     /**
      * Returns {@code true} when {@code color} has very low saturation (white, pearl, silver, gray, black)
      * so gradient and glass derivations stay strictly monochrome without injecting cyan or pink tints.
+     * Strictly zero-allocation for hot-path {@code onDraw}/{@code dispatchDraw} usage.
      */
     public static boolean isMonochrome(int color) {
-        float[] hsv = new float[3];
-        rgbToHsv(opaque(color), hsv);
-        return hsv[1] < 0.14f;
+        int r = red(color);
+        int g = green(color);
+        int b = blue(color);
+        int max = Math.max(r, Math.max(g, b));
+        if (max == 0) {
+            return true;
+        }
+        int min = Math.min(r, Math.min(g, b));
+        return (max - min) < max * 0.14f;
     }
 
     /**
