@@ -115,11 +115,26 @@ public class VelvetFeaturesActivity extends BaseFragment implements Notification
         return listView;
     }
 
+    private void refreshGlassChrome() {
+        if (simpleActionBar != null) {
+            simpleActionBar.updateColors();
+            simpleActionBar.updateButtonsGlassColors();
+            simpleActionBar.invalidate();
+        }
+        glassEngine.updateColors();
+        glassEngine.invalidate();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+    }
+
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.didSetNewTheme) {
-            if (fragmentView != null) {
-                fragmentView.invalidate();
+            refreshGlassChrome();
+            if (listView != null) {
+                listView.invalidateItemDecorations();
+                listView.invalidate();
             }
             if (listAdapter != null) {
                 listAdapter.notifyDataSetChanged();

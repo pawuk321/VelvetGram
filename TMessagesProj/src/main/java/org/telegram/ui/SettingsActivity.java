@@ -1408,7 +1408,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
             iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
             // VelvetGram start
-            if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && hasBackground) {
+            boolean liquidGlass = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            int targetBoxPx = dp(liquidGlass ? 32 : 28);
+            int targetInnerPx = dp(liquidGlass ? 20 : 24);
+            ViewGroup.LayoutParams boxLp = iconLayout.getLayoutParams();
+            if (boxLp != null && (boxLp.width != targetBoxPx || boxLp.height != targetBoxPx)) {
+                boxLp.width = targetBoxPx;
+                boxLp.height = targetBoxPx;
+                iconLayout.setLayoutParams(boxLp);
+            }
+            ViewGroup.LayoutParams innerLp = iconView.getLayoutParams();
+            if (innerLp != null && (innerLp.width != targetInnerPx || innerLp.height != targetInnerPx)) {
+                innerLp.width = targetInnerPx;
+                innerLp.height = targetInnerPx;
+                iconView.setLayoutParams(innerLp);
+            }
+            if (liquidGlass && hasBackground) {
                 boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
                         ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
@@ -1425,6 +1440,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             } else {
                 iconView.clearColorFilter();
             }
+            iconBackground.invalidateSelf();
             // VelvetGram end
         }
         @Override

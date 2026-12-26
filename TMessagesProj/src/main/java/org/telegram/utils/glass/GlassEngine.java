@@ -358,7 +358,10 @@ public class GlassEngine {
         for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
             final ViewPositionState state = viewPositionStates.get(a);
             if (BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_LITE_MODE)) {
-                state.drawable.setGlassSettings(glassSettings);
+                // VelvetGram start
+                state.drawable.setGlassSettings(getCurrentGlassSettings());
+                state.drawable.updateColors();
+                // VelvetGram end
             }
             if (BitwiseUtils.hasFlag(flags, FLAG_INVALIDATED_THEMED)) {
                 state.drawable.updateColors();
@@ -685,9 +688,38 @@ public class GlassEngine {
     }
 
     // VelvetGram start
+    /**
+     * Immediately refreshes themed color sources, glass settings, and registered glass drawables
+     * (e.g. SimpleActionBar pills & fade backdrop) during live Velvet theme/slider adjustments.
+     */
+    public void updateColors() {
+        for (int a = 0, N = themedSourceColorStates.size(); a < N; a++) {
+            final ThemedSourceColorState state = themedSourceColorStates.get(a);
+            state.sourceColor.setColor(state.colorDelegate.getThemedColor());
+        }
+        final GlassSettings current = getCurrentGlassSettings();
+        for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
+            final ViewPositionState state = viewPositionStates.get(a);
+            state.drawable.setGlassSettings(current);
+            state.drawable.updateColors();
+            state.drawable.invalidateSelf();
+            state.view.invalidate();
+            state.invalidated = true;
+        }
+        onDrawUpdateFlags |= FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE;
+        otherGenerationId++;
+        if (rootView != null) {
+            rootView.invalidate();
+        }
+    }
+
     public static void invalidateVelvetGlass() {
         velvetLastGlassRevision = -1;
-        glassSettingsGenerationId++;
+        try {
+            checkGlassSettings();
+        } catch (Throwable ignored) {
+            glassSettingsGenerationId++;
+        }
     }
     // VelvetGram end
 

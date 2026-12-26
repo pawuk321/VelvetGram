@@ -153,12 +153,23 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         return listView;
     }
 
+    private void refreshGlassChrome() {
+        if (simpleActionBar != null) {
+            simpleActionBar.updateColors();
+            simpleActionBar.updateButtonsGlassColors();
+            simpleActionBar.invalidate();
+        }
+        glassEngine.updateColors();
+        glassEngine.invalidate();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+    }
+
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.didSetNewTheme) {
-            if (fragmentView != null) {
-                fragmentView.invalidate();
-            }
+            refreshGlassChrome();
             if (previewView != null) {
                 previewView.invalidate();
             }
@@ -278,9 +289,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
                 VelvetConfig.saveConfig();
                 VelvetThemeEngine.applyGeometryAndBlur(context);
-                if (fragmentView != null) {
-                    fragmentView.invalidate();
-                }
+                refreshGlassChrome();
                 if (previewView != null) {
                     previewView.invalidate();
                 }
@@ -294,9 +303,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 VelvetConfig.designPreset = VelvetConfig.PRESET_CUSTOM;
                 VelvetConfig.saveConfig();
                 VelvetThemeEngine.applyGeometryAndBlur(context);
-                if (fragmentView != null) {
-                    fragmentView.invalidate();
-                }
+                refreshGlassChrome();
                 if (previewView != null) {
                     previewView.invalidate();
                 }
@@ -360,6 +367,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         if (refreshTheme) {
             VelvetThemeEngine.applyAndRefresh(context);
         }
+        refreshGlassChrome();
     }
 
     private void showCustomHexDialog(Context context) {
@@ -404,6 +412,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
         builder.setPositiveButton(LocaleController.getString(R.string.Reset), (dialog, which) -> {
             VelvetConfig.resetDefaults();
             VelvetThemeEngine.applyAndRefresh(context);
+            refreshGlassChrome();
             listAdapter.notifyDataSetChanged();
             BulletinFactory.of(this).createSimpleBulletin(
                     R.raw.done,
@@ -561,6 +570,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                 Runnable commitGeometry = () -> {
                     VelvetConfig.saveConfig();
                     VelvetThemeEngine.applyGeometryAndBlur(mContext);
+                    refreshGlassChrome();
                     if (listView != null) {
                         listView.invalidate();
                     }
@@ -575,6 +585,8 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                             false,
                             val -> {
                                 VelvetConfig.setBlurIntensity(val);
+                                org.telegram.utils.glass.GlassEngine.invalidateVelvetGlass();
+                                refreshGlassChrome();
                                 if (previewView != null) {
                                     previewView.invalidate();
                                 }
@@ -865,6 +877,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
                     if (!VelvetThemeEngine.switchThemePolarityIfNeeded(wantDark, v)) {
                         VelvetThemeEngine.applyAndRefresh(getContext());
                     }
+                    refreshGlassChrome();
                     if (previewView != null) {
                         previewView.invalidate();
                         VelvetAnimationEngine.animateSendBounce(previewView, null);
