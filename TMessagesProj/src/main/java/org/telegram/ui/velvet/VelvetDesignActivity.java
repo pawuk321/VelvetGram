@@ -132,6 +132,7 @@ public class VelvetDesignActivity extends BaseFragment implements NotificationCe
     @Override
     public void onResume() {
         super.onResume();
+        refreshGlassChrome();
         if (listAdapter != null) {
             listAdapter.notifyDataSetChanged();
         }

@@ -411,6 +411,9 @@ public class GlassCaptureSourceCanvas {
 
         private float glassRadius;
         private float frostedGlassRadius;
+        // VelvetGram start
+        private int velvetLastBlurIntensity = -1;
+        // VelvetGram end
 
         private int glassOffsetX, glassOffsetY;
         private int frostedGlassOffsetX, frostedGlassOffsetY;
@@ -420,21 +423,27 @@ public class GlassCaptureSourceCanvas {
                 int frostedGlassDownsample,
                 int normalizationDownsample
         ) {
-            if (this.glassDownsample != glassDownsample) {
+            // VelvetGram start
+            final int currentBlurIntensity = org.telegram.messenger.velvet.VelvetConfig.blurIntensity;
+            final boolean blurIntensityChanged = this.velvetLastBlurIntensity != currentBlurIntensity;
+            final float blurMult = org.telegram.messenger.velvet.VelvetRadiusHelper.getBlurRadiusMultiplier();
+            if (this.glassDownsample != glassDownsample || blurIntensityChanged) {
                 this.glassDownsample = glassDownsample;
-                glassRadius = blurRadiusForDownsample(dpf2(7), glassDownsample);
+                glassRadius = blurRadiusForDownsample(dpf2(7) * blurMult, glassDownsample);
                 renderNode.setRenderEffect(RenderEffect.createBlurEffect(
                         glassRadius, glassRadius, Shader.TileMode.CLAMP));
             }
-            if (this.frostedGlassDownsample != frostedGlassDownsample) {
+            if (this.frostedGlassDownsample != frostedGlassDownsample || blurIntensityChanged) {
                 this.frostedGlassDownsample = frostedGlassDownsample;
                 frostedGlassRadius = blurRadiusForDownsample(
-                        dpf2(36), frostedGlassDownsample);
+                        dpf2(36) * blurMult, frostedGlassDownsample);
                 renderNodeGlassFrosted.setRenderEffect(RenderEffect.createBlurEffect(
                         frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
                 renderNodeFrostedFiltered.setRenderEffect(RenderEffect.createBlurEffect(
                         frostedGlassRadius, frostedGlassRadius, Shader.TileMode.CLAMP));
             }
+            this.velvetLastBlurIntensity = currentBlurIntensity;
+            // VelvetGram end
             this.normalizationDownsample = normalizationDownsample;
         }
 
@@ -464,6 +473,12 @@ public class GlassCaptureSourceCanvas {
         }
 
         public void capture(IBlur3Capture capture, boolean frostedFiltered, int rootWidth, int rootHeight) {
+            // VelvetGram start
+            if (velvetLastBlurIntensity != org.telegram.messenger.velvet.VelvetConfig.blurIntensity
+                    && glassDownsample > 0 && frostedGlassDownsample > 0) {
+                setDownsamples(glassDownsample, frostedGlassDownsample, normalizationDownsample);
+            }
+            // VelvetGram end
             final int padding = blurPadding(glassRadius, glassDownsample)
                     + blurPadding(frostedGlassRadius, frostedGlassDownsample)
                     + normalizationDownsample / 2 + 1;

@@ -90,6 +90,22 @@ public final class VelvetRadiusHelper {
     }
 
     /**
+     * Scales RenderEffect Gaussian blur radius smoothly based on {@link VelvetConfig#blurIntensity}.
+     * Range is [0.55f, 1.25f] when frosted blur is enabled (~1.14f at default 84%), 1.0f when disabled.
+     */
+    public static float getBlurRadiusMultiplier() {
+        if (!VelvetConfig.frostedBlurEnabled) {
+            return 1.0f;
+        }
+        int clamped = VelvetConfig.clamp(
+                VelvetConfig.blurIntensity,
+                VelvetConfig.MIN_BLUR_INTENSITY,
+                VelvetConfig.MAX_BLUR_INTENSITY
+        );
+        return 0.55f + (clamped / 100.0f) * 0.70f;
+    }
+
+    /**
      * Scales Telegram's Liquid Glass refraction intensity smoothly based on {@link VelvetConfig#blurIntensity}.
      * At default 75%, returns ~1.0f; range is [0.20f, 1.35f] when enabled, 0f when blur is disabled.
      */

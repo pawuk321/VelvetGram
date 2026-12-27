@@ -73,6 +73,13 @@ public class ActionBarMenu extends LinearLayout {
         for (int a = 0; a < count; a++) {
             View view = getChildAt(a);
             if (view instanceof ActionBarMenuItem) {
+                // VelvetGram start
+                if (!isActionMode
+                        && org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                        && view.getBackground() instanceof org.telegram.ui.velvet.VelvetTopBarPillDrawable) {
+                    continue;
+                }
+                // VelvetGram end
                 ((ActionBarMenuItem) view).setIconColor(isActionMode ? parentActionBar.itemsActionModeColor : parentActionBar.itemsColor);
             }
         }

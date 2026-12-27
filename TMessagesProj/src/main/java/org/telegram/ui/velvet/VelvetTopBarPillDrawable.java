@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.velvet.VelvetColorMath;
 import org.telegram.messenger.velvet.VelvetConfig;
 import org.telegram.messenger.velvet.VelvetGlassHelper;
@@ -23,6 +24,30 @@ import org.telegram.messenger.velvet.VelvetGlassHelper;
  * for Chats Hub top-bar chrome buttons (Ghost toggle, Story quick-create, Overflow options).
  */
 public class VelvetTopBarPillDrawable extends Drawable {
+
+    public static final float STEALTH_DOT_RADIUS_DP = 2.6f;
+    public static final float STEALTH_DOT_HALO_EXTRA_DP = 1.2f;
+    public static final float STEALTH_DOT_INSET_DP = 9.5f;
+
+    /**
+     * Pure-Java helper computing the stealth indicator dot center inside a circular pill
+     * with RTL mirroring support (unit-testable without Android density).
+     */
+    public static float computeStealthDotCenterX(float left, float right, float insetPx, boolean isRtl) {
+        return isRtl ? (left + insetPx) : (right - insetPx);
+    }
+
+    /**
+     * Pure-Java geometry check verifying that the stealth indicator dot plus cutout halo
+     * remains strictly inside a circular pill of {@code pillDiameterDp} (and inside its specular ring).
+     */
+    public static boolean isStealthDotContainedInPill(float pillDiameterDp, float insetDp, float cutoutRadiusDp) {
+        float radius = pillDiameterDp * 0.5f;
+        float dx = radius - insetDp;
+        float dy = radius - insetDp;
+        double distFromCenter = Math.hypot(dx, dy);
+        return (distFromCenter + cutoutRadiusDp) <= (radius - 1.0f);
+    }
 
     private final Paint activeRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pressOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -132,12 +157,13 @@ public class VelvetTopBarPillDrawable extends Drawable {
             canvas.drawRoundRect(ringRect, radius, radius, pressOverlayPaint);
         }
 
-        // Subtle stealth indicator dot in top-right when Ghost Mode is ON
+        // Subtle stealth indicator dot inside the top-end corner when Ghost Mode is ON
         if (active && showStealthDot && VelvetConfig.isLiquidGlassActive()) {
-            float dotR = dpf2(2.85f);
-            float cutoutR = dotR + dpf2(1.35f);
-            float cx = b.right - dp(7.5f);
-            float cy = b.top + dp(7.5f);
+            float dotR = dpf2(STEALTH_DOT_RADIUS_DP);
+            float cutoutR = dotR + dpf2(STEALTH_DOT_HALO_EXTRA_DP);
+            float inset = dpf2(STEALTH_DOT_INSET_DP);
+            float cx = computeStealthDotCenterX(b.left, b.right, inset, LocaleController.isRTL);
+            float cy = b.top + inset;
             int haloBase = amoled ? 0xFF0A0C12 : (isDark ? 0xFF131620 : 0xFFF2F4F8);
             dotCutoutPaint.setColor(VelvetColorMath.withAlpha(haloBase, Math.round(235 * alphaFrac)));
             canvas.drawCircle(cx, cy, cutoutR, dotCutoutPaint);

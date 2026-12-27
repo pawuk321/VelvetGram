@@ -651,7 +651,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int baseIcon = (folderId != 0 || communityId != 0)
                     ? getThemedColor(Theme.key_actionBarDefaultArchivedIcon)
                     : getThemedColor(Theme.key_actionBarDefaultIcon);
-            optionsItem.setIconColor(ColorUtils.blendARGB(baseIcon, getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress));
+            int stockIconColor = whiteActionBar
+                    ? ColorUtils.blendARGB(baseIcon, getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress)
+                    : baseIcon;
+            optionsItem.setIconColor(stockIconColor);
             restoreStockTopBarBackground(optionsItem);
         }
     }
@@ -672,6 +675,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 lp.height = targetSize;
                 floatingButton3.setLayoutParams(lp);
             }
+        }
+        if (storyHint != null && (liquidGlass || org.telegram.messenger.velvet.VelvetConfig.hideStories)) {
+            storyHint.hide();
         }
         updateFloatingButtonVisibility(false);
         updateFloatingButtonOffset();
@@ -7590,11 +7596,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 showArchiveHelp();
             }
         }
-        if (canShowStoryHint && !storyHintShown && storyHint != null && storiesEnabled) {
+        // VelvetGram start
+        boolean allowStoryHint = !org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                && !org.telegram.messenger.velvet.VelvetConfig.hideStories;
+        if (allowStoryHint && canShowStoryHint && !storyHintShown && storyHint != null && storiesEnabled) {
             storyHintShown = true;
             canShowStoryHint = false;
             storyHint.show();
         }
+        // VelvetGram end
         AndroidUtilities.runOnUIThread(this::createSearchViewPager, 200);
     }
 
@@ -9118,10 +9128,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean storiesEnabled = getMessagesController().storiesEnabled();
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
-            if (!this.storiesEnabled && storiesEnabled && storyHint != null) {
+            // VelvetGram start
+            if (!this.storiesEnabled && storiesEnabled && storyHint != null
+                    && !org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    && !org.telegram.messenger.velvet.VelvetConfig.hideStories) {
                 storyHint.show();
             }
             this.storiesEnabled = storiesEnabled;
+            checkUi_itemOptionsVisibility();
+            // VelvetGram end
         }
 
         if (floatingButton3 == null) {
@@ -11262,6 +11277,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.storiesUpdated) {
             updateStoriesVisibility(wasDrawn);
             updateVisibleRows(0);
+            // VelvetGram start
+            updateFloatingButtonVisibility(false);
+            checkUi_itemOptionsVisibility();
+            // VelvetGram end
         } else if (id == NotificationCenter.storiesEnabledUpdate) {
             updateStoriesPosting();
         } else if (id == NotificationCenter.unconfirmedAuthUpdate) {
@@ -14779,9 +14798,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     updateSearchActionBarItemsColors();
-                    // VelvetGram start
-                    updateVelvetTopBarButtons();
-                    // VelvetGram end
                     if (fragmentView != null) {
                         fragmentView.invalidate();
                     }
@@ -14798,9 +14814,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     // actionModeCloseView: colors are kept by its ThemeBind bindings
                     if (fragmentSearchField != null) {
                         fragmentSearchField.updateColors();
-                        // VelvetGram start
-                        updateVelvetGhostIcon();
-                        // VelvetGram end
                     }
     }
 

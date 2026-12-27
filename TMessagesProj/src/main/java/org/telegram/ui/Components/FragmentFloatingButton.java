@@ -233,6 +233,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                     setBackground(themedBackground = Theme.createSimpleSelectorRoundRectDrawable(desiredFabRadiusPx, color, pressedColor));
                 }
             }
+            invalidate();
             // VelvetGram end
         }
     }

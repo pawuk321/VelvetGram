@@ -98,6 +98,7 @@ public class VelvetGhostActivity extends BaseFragment implements NotificationCen
     @Override
     public void onResume() {
         super.onResume();
+        refreshGlassChrome();
         if (VelvetGhostEngine.shouldShowRealSelfLastSeen()) {
             VelvetGhostEngine.refreshSelfStatusFromServer(currentAccount, false);
         }

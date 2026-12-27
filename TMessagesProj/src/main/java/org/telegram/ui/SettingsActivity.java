@@ -647,9 +647,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         super.onResume();
         // VelvetGram start
         setInfo();
-        if (velvetBentoView != null) {
-            velvetBentoView.updateColors();
-        }
+        updateColors();
         // VelvetGram end
         if (listView.adapter != null) {
             listView.adapter.update(false);
@@ -1379,8 +1377,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             iconView = new ImageView(context);
             iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
             // VelvetGram start
-            int iconInnerSize = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() ? 20 : 24;
-            int iconBoxSize = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() ? 32 : 28;
+            boolean initLiquidGlass = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            int iconInnerSize = initLiquidGlass ? 20 : 24;
+            int iconBoxSize = initLiquidGlass ? 32 : 28;
+            int iconHorizontalMargin = mini ? 9 : (initLiquidGlass ? 16 : 18);
+            int textStartMargin = mini ? 12 : (initLiquidGlass ? 16 : 18);
             iconLayout.addView(iconView, LayoutHelper.createFrame(iconInnerSize, iconInnerSize, Gravity.CENTER));
             // VelvetGram end
 
@@ -1397,15 +1398,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             valueView = new TextView(context);
             valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            // VelvetGram start
             if (LocaleController.isRTL) {
                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, mini ? 12 : 18, 0));
-                addView(iconLayout, LayoutHelper.createLinear(iconBoxSize, iconBoxSize, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 16, 0));
+                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, textStartMargin, 0));
+                addView(iconLayout, LayoutHelper.createLinear(iconBoxSize, iconBoxSize, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, iconHorizontalMargin, 0));
             } else {
-                addView(iconLayout, LayoutHelper.createLinear(iconBoxSize, iconBoxSize, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 16, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 16, 0, 20, 0));
+                addView(iconLayout, LayoutHelper.createLinear(iconBoxSize, iconBoxSize, Gravity.CENTER_VERTICAL | Gravity.LEFT, iconHorizontalMargin, 0, 0, 0));
+                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, textStartMargin, 0, 20, 0));
                 addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
             }
+            // VelvetGram end
             updateColors();
         }
 
@@ -1417,13 +1420,36 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
             // VelvetGram start
             boolean liquidGlass = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            iconBackground.setVelvetDark(isDark);
             int targetBoxPx = dp(liquidGlass ? 32 : 28);
             int targetInnerPx = dp(liquidGlass ? (hasBackground ? 20 : 32) : 24);
+            int targetIconMarginPx = dp(mini ? 9 : (liquidGlass ? 16 : 18));
+            int targetTextMarginPx = dp(mini ? 12 : (liquidGlass ? 16 : 18));
             ViewGroup.LayoutParams boxLp = iconLayout.getLayoutParams();
-            if (boxLp != null && (boxLp.width != targetBoxPx || boxLp.height != targetBoxPx)) {
-                boxLp.width = targetBoxPx;
-                boxLp.height = targetBoxPx;
-                iconLayout.setLayoutParams(boxLp);
+            if (boxLp instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) boxLp;
+                int targetLeft = LocaleController.isRTL ? 0 : targetIconMarginPx;
+                int targetRight = LocaleController.isRTL ? targetIconMarginPx : 0;
+                if (lp.width != targetBoxPx || lp.height != targetBoxPx
+                        || lp.leftMargin != targetLeft || lp.rightMargin != targetRight) {
+                    lp.width = targetBoxPx;
+                    lp.height = targetBoxPx;
+                    lp.leftMargin = targetLeft;
+                    lp.rightMargin = targetRight;
+                    iconLayout.setLayoutParams(lp);
+                }
+            }
+            ViewGroup.LayoutParams textLp = textLayout.getLayoutParams();
+            if (textLp instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) textLp;
+                int targetLeft = LocaleController.isRTL ? dp(20) : targetTextMarginPx;
+                int targetRight = LocaleController.isRTL ? targetTextMarginPx : dp(20);
+                if (lp.leftMargin != targetLeft || lp.rightMargin != targetRight) {
+                    lp.leftMargin = targetLeft;
+                    lp.rightMargin = targetRight;
+                    textLayout.setLayoutParams(lp);
+                }
             }
             ViewGroup.LayoutParams innerLp = iconView.getLayoutParams();
             if (innerLp != null && (innerLp.width != targetInnerPx || innerLp.height != targetInnerPx)) {
@@ -1432,7 +1458,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 iconView.setLayoutParams(innerLp);
             }
             if (liquidGlass && hasBackground) {
-                boolean isDark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
                 int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
                         ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()
                         : Theme.getColor(Theme.key_chats_actionBackground, resourcesProvider);
@@ -1500,6 +1525,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             private final Matrix matrix = new Matrix();
             // VelvetGram start
             private boolean velvetHasColor;
+            private Boolean velvetDarkOverride;
+
+            public void setVelvetDark(boolean dark) {
+                velvetDarkOverride = dark;
+            }
             // VelvetGram end
 
             public Background() {
@@ -1526,7 +1556,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 // VelvetGram start
                 if (org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive() && velvetHasColor) {
                     AndroidUtilities.rectTmp.set(getBounds());
-                    boolean isDark = Theme.isCurrentThemeDark();
+                    boolean isDark = velvetDarkOverride != null ? velvetDarkOverride : Theme.isCurrentThemeDark();
                     boolean amoled = isDark && org.telegram.messenger.velvet.VelvetConfig.pureAmoledEnabled;
                     int accent = org.telegram.messenger.velvet.VelvetConfig.isThemeOverrideActive()
                             ? org.telegram.messenger.velvet.VelvetThemeEngine.getLastResolvedAccent()

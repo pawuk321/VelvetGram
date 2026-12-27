@@ -2,6 +2,7 @@ package org.telegram.messenger.velvet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -850,6 +851,63 @@ public class VelvetDesignModuleTest {
             assertTrue("Ghost icon contrast too low on AMOLED bar for swatch " + Integer.toHexString(swatch),
                     VelvetColorMath.contrastRatio(onDark, 0xFF000000) >= 4.5);
         }
+        VelvetConfig.resetDefaults();
+    }
+
+    @Test
+    public void glassSettings_blurRadiusMultiplier_andStealthDotGeometry_verified() {
+        // GlassSettings equality must distinguish live blurIntensity and configRevision updates
+        // even when isBlurEnabled and isLiquidGlassEnabled stay true.
+        org.telegram.utils.glass.GlassSettings s1 =
+                new org.telegram.utils.glass.GlassSettings(true, true, 84, 10);
+        org.telegram.utils.glass.GlassSettings s1Copy =
+                new org.telegram.utils.glass.GlassSettings(true, true, 84, 10);
+        org.telegram.utils.glass.GlassSettings sBlurChanged =
+                new org.telegram.utils.glass.GlassSettings(true, true, 40, 10);
+        org.telegram.utils.glass.GlassSettings sRevChanged =
+                new org.telegram.utils.glass.GlassSettings(true, true, 84, 11);
+
+        assertEquals(s1, s1Copy);
+        assertEquals(s1.hashCode(), s1Copy.hashCode());
+        assertNotEquals("Blur intensity change must invalidate GlassSettings equality", s1, sBlurChanged);
+        assertNotEquals("Config revision change must invalidate GlassSettings equality", s1, sRevChanged);
+
+        // Blur radius multiplier scales monotonically with blurIntensity and stays in [0.55f, 1.25f]
+        VelvetConfig.frostedBlurEnabled = true;
+        VelvetConfig.blurIntensity = VelvetConfig.MIN_BLUR_INTENSITY;
+        float multMin = VelvetRadiusHelper.getBlurRadiusMultiplier();
+        VelvetConfig.blurIntensity = 50;
+        float multMid = VelvetRadiusHelper.getBlurRadiusMultiplier();
+        VelvetConfig.blurIntensity = VelvetConfig.MAX_BLUR_INTENSITY;
+        float multMax = VelvetRadiusHelper.getBlurRadiusMultiplier();
+        assertTrue(multMin >= 0.55f && multMin < multMid);
+        assertTrue(multMid < multMax && multMax <= 1.2501f);
+
+        VelvetConfig.frostedBlurEnabled = false;
+        assertEquals(1.0f, VelvetRadiusHelper.getBlurRadiusMultiplier(), 0.0001f);
+
+        // Stealth dot + halo must remain strictly inside the 40dp pill & specular ring (regression: 7.5dp inset overflowed)
+        float cutoutDp = org.telegram.ui.velvet.VelvetTopBarPillDrawable.STEALTH_DOT_RADIUS_DP
+                + org.telegram.ui.velvet.VelvetTopBarPillDrawable.STEALTH_DOT_HALO_EXTRA_DP;
+        assertTrue(
+                "Stealth dot + halo must fit cleanly inside 40dp circular pill",
+                org.telegram.ui.velvet.VelvetTopBarPillDrawable.isStealthDotContainedInPill(
+                        40f,
+                        org.telegram.ui.velvet.VelvetTopBarPillDrawable.STEALTH_DOT_INSET_DP,
+                        cutoutDp
+                )
+        );
+        // Verify old 7.5dp inset with 4.2dp cutout would have failed containment
+        assertFalse(
+                "Legacy 7.5dp inset + 4.2dp halo must be flagged as overflowing the 40dp pill",
+                org.telegram.ui.velvet.VelvetTopBarPillDrawable.isStealthDotContainedInPill(40f, 7.5f, 4.2f)
+        );
+        // Verify LTR vs RTL horizontal mirroring inside [0, 40] bounds
+        float ltrCx = org.telegram.ui.velvet.VelvetTopBarPillDrawable.computeStealthDotCenterX(0f, 40f, 9.5f, false);
+        float rtlCx = org.telegram.ui.velvet.VelvetTopBarPillDrawable.computeStealthDotCenterX(0f, 40f, 9.5f, true);
+        assertEquals(30.5f, ltrCx, 0.001f);
+        assertEquals(9.5f, rtlCx, 0.001f);
+
         VelvetConfig.resetDefaults();
     }
 
