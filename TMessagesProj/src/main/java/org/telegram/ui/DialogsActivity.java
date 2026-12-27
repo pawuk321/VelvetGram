@@ -591,7 +591,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int baseIcon = (folderId != 0 || communityId != 0)
                     ? getThemedColor(Theme.key_actionBarDefaultArchivedIcon)
                     : getThemedColor(Theme.key_actionBarDefaultIcon);
-            int iconColor = active ? readableAccent : Theme.multAlpha(baseIcon, 0.78f);
+            boolean darkBar = isDark
+                    || (!whiteActionBar && org.telegram.messenger.velvet.VelvetColorMath.relativeLuminance(getThemedColor(Theme.key_actionBarDefault)) < 0.35);
+            int stockActiveAccent = org.telegram.messenger.velvet.VelvetColorMath.ensureReadableAccent(rawAccent, darkBar);
+            int iconColor = active ? stockActiveAccent : Theme.multAlpha(baseIcon, 0.78f);
             velvetGhostItem.setIconColor(iconColor);
             restoreStockTopBarBackground(velvetGhostItem);
         }
@@ -645,6 +648,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 optionsItem.setBackground(velvetOptionsPillDrawable);
             }
         } else {
+            int baseIcon = (folderId != 0 || communityId != 0)
+                    ? getThemedColor(Theme.key_actionBarDefaultArchivedIcon)
+                    : getThemedColor(Theme.key_actionBarDefaultIcon);
+            optionsItem.setIconColor(ColorUtils.blendARGB(baseIcon, getThemedColor(Theme.key_actionBarActionModeDefaultIcon), searchAnimationProgress));
             restoreStockTopBarBackground(optionsItem);
         }
     }
@@ -667,6 +674,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         updateFloatingButtonVisibility(false);
+        updateFloatingButtonOffset();
         checkUi_itemOptionsVisibility();
     }
     // VelvetGram end
@@ -9081,7 +9089,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (floatingButtonStories != null) {
             // VelvetGram start
-            boolean showSubStoryFab = isVisible && !org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
+            boolean showSubStoryFab = isVisible
+                    && !org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive()
+                    && !org.telegram.messenger.velvet.VelvetConfig.hideStories;
             floatingButtonStories.setButtonVisible(showSubStoryFab, animated);
             // VelvetGram end
         }

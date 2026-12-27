@@ -581,6 +581,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (velvetBentoView != null) {
             velvetBentoView.updateColors();
         }
+        if (simpleActionBar != null) {
+            simpleActionBar.updateColors();
+            simpleActionBar.updateButtonsGlassColors();
+            simpleActionBar.invalidate();
+        }
+        glassEngine.updateColors();
+        glassEngine.invalidate();
+        listView.invalidateItemDecorations();
         // VelvetGram end
 
         listView.invalidate();
@@ -1410,7 +1418,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             // VelvetGram start
             boolean liquidGlass = org.telegram.messenger.velvet.VelvetConfig.isLiquidGlassActive();
             int targetBoxPx = dp(liquidGlass ? 32 : 28);
-            int targetInnerPx = dp(liquidGlass ? 20 : 24);
+            int targetInnerPx = dp(liquidGlass ? (hasBackground ? 20 : 32) : 24);
             ViewGroup.LayoutParams boxLp = iconLayout.getLayoutParams();
             if (boxLp != null && (boxLp.width != targetBoxPx || boxLp.height != targetBoxPx)) {
                 boxLp.width = targetBoxPx;

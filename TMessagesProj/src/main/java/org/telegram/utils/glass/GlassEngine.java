@@ -707,6 +707,7 @@ public class GlassEngine {
             state.invalidated = true;
         }
         onDrawUpdateFlags |= FLAG_INVALIDATED_THEMED | FLAG_INVALIDATED_LITE_MODE;
+        externalCapturePositionInvalidated = true;
         otherGenerationId++;
         if (rootView != null) {
             rootView.invalidate();

@@ -810,6 +810,49 @@ public class VelvetDesignModuleTest {
         assertTrue(VelvetColorMath.contrastRatio(0xFFFFFFFF, 0xFF141722) >= 15.0);
     }
 
+    @Test
+    public void liveStockToLiquidGlassTransitions_blurRevision_andTopBarContrast() {
+        // Switching live from Liquid Glass preset to Stock disables Liquid Glass cleanly
+        VelvetConfig.applyPresetValues(VelvetConfig.PRESET_AMOLED_PEARL);
+        assertTrue(VelvetConfig.isLiquidGlassActive());
+
+        VelvetConfig.applyPresetValues(VelvetConfig.PRESET_STOCK);
+        assertFalse(VelvetConfig.isLiquidGlassActive());
+        assertFalse(VelvetConfig.liquidGlassEnabled);
+        assertFalse(VelvetConfig.isThemeOverrideActive());
+
+        // Switching back to Frost Glass / Obsidian Pearl restores Liquid Glass
+        VelvetConfig.applyPresetValues(VelvetConfig.PRESET_FROST_GLASS);
+        assertTrue(VelvetConfig.isLiquidGlassActive());
+        assertTrue(VelvetConfig.frostedBlurEnabled);
+
+        // setBlurIntensity clamps boundaries and bumps configRevision only on real changes
+        VelvetConfig.setBlurIntensity(80);
+        int revAfter80 = VelvetConfig.configRevision;
+        VelvetConfig.setBlurIntensity(80);
+        assertEquals("Unchanged blur intensity must not bump configRevision", revAfter80, VelvetConfig.configRevision);
+        VelvetConfig.setBlurIntensity(-50);
+        assertEquals(VelvetConfig.MIN_BLUR_INTENSITY, VelvetConfig.blurIntensity);
+        assertTrue(VelvetConfig.configRevision > revAfter80);
+        int revAfterMin = VelvetConfig.configRevision;
+        VelvetConfig.setBlurIntensity(250);
+        assertEquals(VelvetConfig.MAX_BLUR_INTENSITY, VelvetConfig.blurIntensity);
+        assertTrue(VelvetConfig.configRevision > revAfterMin);
+
+        // Top-bar active Ghost accent maintains readability against white, dark-blue classic, and AMOLED bars
+        int classicBlueBar = 0xFF517DA2;
+        assertTrue(VelvetColorMath.relativeLuminance(classicBlueBar) < 0.35);
+        for (int swatch : VelvetConfig.ACCENT_SWATCHES) {
+            int onWhite = VelvetColorMath.ensureReadableAccent(swatch, false);
+            int onDark = VelvetColorMath.ensureReadableAccent(swatch, true);
+            assertTrue("Ghost icon contrast too low on white bar for swatch " + Integer.toHexString(swatch),
+                    VelvetColorMath.contrastRatio(onWhite, 0xFFFFFFFF) >= 3.0);
+            assertTrue("Ghost icon contrast too low on AMOLED bar for swatch " + Integer.toHexString(swatch),
+                    VelvetColorMath.contrastRatio(onDark, 0xFF000000) >= 4.5);
+        }
+        VelvetConfig.resetDefaults();
+    }
+
     private static java.util.Set<String> parseStringKeys(java.io.File xmlFile) throws Exception {
         javax.xml.parsers.DocumentBuilderFactory factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
         org.w3c.dom.Document doc = factory.newDocumentBuilder().parse(xmlFile);

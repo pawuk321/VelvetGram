@@ -37,6 +37,7 @@ public class VelvetTopBarPillDrawable extends Drawable {
     private boolean active;
     private boolean showStealthDot;
     private boolean pressed;
+    private int lastBlurIntensity = -1;
     private int alpha = 255;
 
     public VelvetTopBarPillDrawable() {
@@ -61,12 +62,14 @@ public class VelvetTopBarPillDrawable extends Drawable {
             nextFill = amoled ? 0xA8141720 : (isDark ? 0xA41B1F2B : 0xD8FFFFFF);
         }
 
+        int currentBlurIntensity = VelvetConfig.blurIntensity;
         if (this.isDark == isDark
                 && this.amoled == amoled
                 && this.accentColor == readableAccent
                 && this.fillColor == nextFill
                 && this.active == active
-                && this.showStealthDot == showStealthDot) {
+                && this.showStealthDot == showStealthDot
+                && this.lastBlurIntensity == currentBlurIntensity) {
             return;
         }
         this.isDark = isDark;
@@ -75,6 +78,7 @@ public class VelvetTopBarPillDrawable extends Drawable {
         this.fillColor = nextFill;
         this.active = active;
         this.showStealthDot = showStealthDot;
+        this.lastBlurIntensity = currentBlurIntensity;
         invalidateSelf();
     }
 
